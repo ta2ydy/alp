@@ -23,6 +23,7 @@ export interface ArticulatedPlayerRig {
   rightLegPivot: THREE.Group;
   activeRing: THREE.Mesh;
   passRing: THREE.Mesh;
+  pressRing: THREE.Mesh;
   animPhase: number;
   disposables: Array<{ dispose: () => void }>;
 }
@@ -76,7 +77,21 @@ export function buildArticulatedPlayer(
   passRing.position.y = 0.04;
   passRing.visible = false;
   root.add(passRing);
-  disposables.push(ringGeo, activeMat, passRingMat);
+
+  const pressRingGeo = new THREE.RingGeometry(0.66, 0.9, 32);
+  const pressRingMat = new THREE.MeshBasicMaterial({
+    color: 0xff4500,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+  });
+  const pressRing = new THREE.Mesh(pressRingGeo, pressRingMat);
+  pressRing.rotation.x = -Math.PI / 2;
+  pressRing.position.y = 0.045;
+  pressRing.visible = false;
+  root.add(pressRing);
+  disposables.push(ringGeo, activeMat, passRingMat, pressRingGeo, pressRingMat);
 
   const bodyPivot = new THREE.Group();
   bodyPivot.position.y = 0.95;
@@ -334,6 +349,7 @@ export function buildArticulatedPlayer(
     rightLegPivot,
     activeRing,
     passRing,
+    pressRing,
     animPhase: Math.random() * Math.PI * 2,
     disposables,
   };

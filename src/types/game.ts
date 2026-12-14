@@ -1,4 +1,4 @@
-export type ScreenId = 'hub' | 'squad' | 'store' | 'tournament' | 'match';
+export type ScreenId = 'hub' | 'squad' | 'store' | 'draft' | 'tournament' | 'match';
 
 export type PositionCode = 'KL' | 'STP' | 'SLB' | 'SĞB' | 'MO' | 'MOO' | 'SLK' | 'SĞK' | 'SNT';
 
@@ -53,9 +53,34 @@ export interface TournamentState {
   lastOpponentName?: string;
 }
 
+export interface DraftOpponent {
+  stageIndex: 0 | 1;
+  stageName: string;
+  clubName: string;
+  clubBadgeColor: string;
+  kitPrimary: string;
+  kitSecondary: string;
+  teamGen: number;
+  aiDifficulty: number;
+  rosterNames: string[];
+  waferReward: number;
+  goldReward: number;
+}
+
+export interface DraftState {
+  slots: Array<PlayerCardData | null>;
+  currentPickSlot: number;
+  currentOptions: PlayerCardData[];
+  challengeStage: 0 | 1;
+  completedStages: boolean[];
+  draftWins: number;
+}
+
 export interface MatchConfig {
-  mode: 'quick' | 'tournament';
+  mode: 'quick' | 'tournament' | 'draft';
   roundIndex?: 0 | 1 | 2;
+  draftStageIndex?: 0 | 1;
+  draftSquad?: PlayerCardData[];
   opponentName: string;
   opponentClubColor: string;
   opponentKitPrimary: string;
@@ -72,8 +97,9 @@ export interface MatchResult {
   wafersEarned: number;
   waferBlocksBroken: number;
   goldChocolateEarned: number;
-  mode: 'quick' | 'tournament';
+  mode: 'quick' | 'tournament' | 'draft';
   tournamentChampion: boolean;
+  draftChampion?: boolean;
 }
 
 export interface SaveState {
@@ -84,6 +110,7 @@ export interface SaveState {
   starting11Ids: string[];
   featuredPlayerId: string;
   tournament: TournamentState;
+  draft: DraftState;
   matchesPlayed: number;
   matchesWon: number;
   goalsScored: number;

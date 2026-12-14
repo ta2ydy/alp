@@ -1,4 +1,4 @@
-import { PlayerCardData, StoreListing, TournamentOpponent, ZoneRole } from '../types/game';
+import { DraftOpponent, PlayerCardData, StoreListing, TournamentOpponent, ZoneRole } from '../types/game';
 
 export const TEAM_GEN_CAP = 130;
 
@@ -587,3 +587,290 @@ export function getQuickMatchOpponent(teamGen: number) {
     ],
   };
 }
+
+export const DRAFT_EXTRA_CANDIDATES: PlayerCardData[] = [
+  {
+    id: 'draft_kremsanti_casillas',
+    name: 'Kremşanti Casillas',
+    position: 'KL',
+    role: 'GK',
+    jerseyNumber: 1,
+    baseGen: 124,
+    gen: 124,
+    maxGen: 136,
+    rarity: 'star',
+    dessertTheme: 'Kremalı Altın Eldiven',
+    skinTone: '#f1c6a5',
+    hairColor: '#2d1e17',
+    hairStyle: 'short',
+    accentColor: '#38bdf8',
+    speedStat: 112,
+    shootStat: 94,
+    passStat: 118,
+  },
+  {
+    id: 'draft_marsmelov_oblak',
+    name: 'Marşmelov Oblak',
+    position: 'KL',
+    role: 'GK',
+    jerseyNumber: 13,
+    baseGen: 128,
+    gen: 128,
+    maxGen: 136,
+    rarity: 'legend',
+    dessertTheme: 'Yumuşacık Geçilmez Duvar',
+    skinTone: '#f5cfb2',
+    hairColor: '#3a2a21',
+    hairStyle: 'short',
+    accentColor: '#f472b6',
+    speedStat: 114,
+    shootStat: 96,
+    passStat: 122,
+  },
+  {
+    id: 'draft_badem_beckenbauer',
+    name: 'Badem Beckenbauer',
+    position: 'STP',
+    role: 'DEF',
+    jerseyNumber: 5,
+    baseGen: 134,
+    gen: 134,
+    maxGen: 136,
+    rarity: 'legend',
+    dessertTheme: 'İmparator Krokan Libero',
+    skinTone: '#f4cba8',
+    hairColor: '#4c3423',
+    hairStyle: 'short',
+    accentColor: '#facc15',
+    speedStat: 127,
+    shootStat: 122,
+    passStat: 133,
+  },
+  {
+    id: 'draft_karamel_cafu',
+    name: 'Karamel Cafu',
+    position: 'SLB',
+    role: 'DEF',
+    jerseyNumber: 2,
+    baseGen: 123,
+    gen: 123,
+    maxGen: 126,
+    rarity: 'star',
+    dessertTheme: 'Sakız Gibi Hızlı Bek',
+    skinTone: '#9c6241',
+    hairColor: '#1a1210',
+    hairStyle: 'sweatband',
+    accentColor: '#fb923c',
+    speedStat: 126,
+    shootStat: 112,
+    passStat: 121,
+  },
+  {
+    id: 'draft_fistikli_pirlo',
+    name: 'Fıstıklı Pirlo',
+    position: 'MO',
+    role: 'MID',
+    jerseyNumber: 21,
+    baseGen: 130,
+    gen: 130,
+    maxGen: 136,
+    rarity: 'legend',
+    dessertTheme: 'Şerbetli Uzun Pas Dehası',
+    skinTone: '#edc09d',
+    hairColor: '#2a1d17',
+    hairStyle: 'curly',
+    accentColor: '#22c55e',
+    speedStat: 120,
+    shootStat: 126,
+    passStat: 136,
+  },
+  {
+    id: 'draft_visneli_bellingham',
+    name: 'Vişneli Bellingham',
+    position: 'MOO',
+    role: 'MID',
+    jerseyNumber: 5,
+    baseGen: 125,
+    gen: 125,
+    maxGen: 136,
+    rarity: 'star',
+    dessertTheme: 'Vişne Soslu Orta Saha Yıldızı',
+    skinTone: '#aa704d',
+    hairColor: '#1c1411',
+    hairStyle: 'curly',
+    accentColor: '#f43f5e',
+    speedStat: 124,
+    shootStat: 124,
+    passStat: 126,
+  },
+  {
+    id: 'draft_cilekli_mbappe',
+    name: 'Çilekli Mbappe',
+    position: 'SLK',
+    role: 'FWD',
+    jerseyNumber: 7,
+    baseGen: 131,
+    gen: 131,
+    maxGen: 136,
+    rarity: 'legend',
+    dessertTheme: 'Süpersonik Çilekli Fırtına',
+    skinTone: '#8b573b',
+    hairColor: '#16110f',
+    hairStyle: 'short',
+    accentColor: '#ec4899',
+    speedStat: 136,
+    shootStat: 129,
+    passStat: 122,
+  },
+  {
+    id: 'draft_pralin_pele',
+    name: 'Pralin Pele',
+    position: 'SNT',
+    role: 'FWD',
+    jerseyNumber: 10,
+    baseGen: 136,
+    gen: 136,
+    maxGen: 136,
+    rarity: 'legend',
+    dessertTheme: 'Efsanevi Çikolata Kralı',
+    skinTone: '#7d4d32',
+    hairColor: '#181210',
+    hairStyle: 'short',
+    accentColor: '#facc15',
+    speedStat: 134,
+    shootStat: 136,
+    passStat: 131,
+  },
+];
+
+function createDraftCardPool(): PlayerCardData[] {
+  const boostedLegends = STORE_PLAYERS.map((p) => {
+    if (p.rarity === 'legend') {
+      const boost = Math.floor(Math.random() * 8) + 2; // 128 - 135 GEN in Draft!
+      const gen = Math.min(136, p.baseGen + boost);
+      return { ...p, id: `draft_${p.id}`, gen };
+    }
+    const boost = Math.floor(Math.random() * 6); // 120 - 125 GEN
+    return { ...p, id: `draft_${p.id}`, gen: Math.min(126, p.baseGen + boost) };
+  });
+
+  const boostedStarters = STARTER_PLAYERS.map((p) => {
+    const gen = Math.min(122, p.baseGen + 10);
+    return { ...p, id: `draft_${p.id}`, gen };
+  });
+
+  return [...boostedLegends, ...DRAFT_EXTRA_CANDIDATES.map((p) => ({ ...p })), ...boostedStarters];
+}
+
+export function generateDraftOptionsForSlot(
+  slotIndex: number,
+  alreadySelectedNames: string[]
+): PlayerCardData[] {
+  const slot = FORMATION_SLOTS[slotIndex];
+  if (!slot) return [];
+
+  const pool = createDraftCardPool().filter((p) => !alreadySelectedNames.includes(p.name));
+  const exactRolePool = pool.filter((p) => p.role === slot.role);
+  const offRolePool = pool.filter((p) => p.role !== slot.role);
+
+  const shuffle = <T,>(arr: T[]): T[] => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+
+  // Prioritize 2 exact-role stars/legends + 1 wild/star card (or all 3 matching role)
+  const prioritizedExact = shuffle(exactRolePool);
+  const picked: PlayerCardData[] = [];
+
+  for (const cand of prioritizedExact) {
+    if (picked.length < 2) picked.push(cand);
+  }
+  const thirdPool = shuffle([...prioritizedExact.slice(2), ...offRolePool]);
+  for (const cand of thirdPool) {
+    if (picked.length < 3 && !picked.some((x) => x.name === cand.name)) {
+      picked.push(cand);
+    }
+  }
+
+  return picked;
+}
+
+export function calculateDraftStats(slots: Array<PlayerCardData | null>): {
+  draftGen: number;
+  chemistry: number;
+  filledCount: number;
+} {
+  const filled = slots.filter((s): s is PlayerCardData => Boolean(s));
+  if (filled.length === 0) {
+    return { draftGen: 0, chemistry: 0, filledCount: 0 };
+  }
+
+  const totalGen = filled.reduce((sum, p) => sum + p.gen, 0);
+  const draftGen = Math.round(totalGen / filled.length);
+
+  // Chemistry (out of 100): position match + adjacent line links
+  let chem = 0;
+  slots.forEach((p, idx) => {
+    if (!p) return;
+    const slot = FORMATION_SLOTS[idx];
+    if (p.position === slot.preferredPos) chem += 7;
+    else if (p.role === slot.role) chem += 5;
+    else chem += 2;
+  });
+
+  // Bonus synergy for legends & stars linking lines
+  const legendCount = filled.filter((p) => p.rarity === 'legend').length;
+  const starCount = filled.filter((p) => p.rarity === 'star').length;
+  chem += Math.min(23, legendCount * 4 + starCount * 2);
+
+  return {
+    draftGen,
+    chemistry: Math.min(100, chem),
+    filledCount: filled.length,
+  };
+}
+
+export const DRAFT_OPPONENTS: DraftOpponent[] = [
+  {
+    stageIndex: 0,
+    stageName: 'Draft Yarı Finali',
+    clubName: 'ŞEKERLEME CİTY',
+    clubBadgeColor: '#38bdf8',
+    kitPrimary: '#0284c7',
+    kitSecondary: '#fef08a',
+    teamGen: 118,
+    aiDifficulty: 0.9,
+    rosterNames: [
+      'Buz Ederson',
+      'Jöle Ruben Dias',
+      'Nane De Bruyne',
+      'Pudra Foden',
+      'Karamel Haaland',
+    ],
+    waferReward: 110,
+    goldReward: 4,
+  },
+  {
+    stageIndex: 1,
+    stageName: 'Draft Büyük Finali',
+    clubName: 'ÇİKOLATA BAYERN',
+    clubBadgeColor: '#f59e0b',
+    kitPrimary: '#881337',
+    kitSecondary: '#fde047',
+    teamGen: 127,
+    aiDifficulty: 1.08,
+    rosterNames: [
+      'Gofret Neuer',
+      'Krokan Kim',
+      'Bitter Kimmich',
+      'Sufle Musiala',
+      'Kral Kane',
+    ],
+    waferReward: 240,
+    goldReward: 12,
+  },
+];

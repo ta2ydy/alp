@@ -1,7 +1,18 @@
-import { STARTER_PLAYERS } from '../data/players';
-import { PlayerCardData, SaveState } from '../types/game';
+import { generateDraftOptionsForSlot, STARTER_PLAYERS } from '../data/players';
+import { DraftState, PlayerCardData, SaveState } from '../types/game';
 
 const STORAGE_KEY = 'seker_ligi_fc_3d_save_v1';
+
+export function createInitialDraftState(existingWins = 0): DraftState {
+  return {
+    slots: Array(11).fill(null),
+    currentPickSlot: 0,
+    currentOptions: generateDraftOptionsForSlot(0, []),
+    challengeStage: 0,
+    completedStages: [false, false],
+    draftWins: existingWins,
+  };
+}
 
 export function createInitialSaveState(): SaveState {
   const ownedPlayers: Record<string, PlayerCardData> = {};
@@ -22,6 +33,7 @@ export function createInitialSaveState(): SaveState {
       completedRounds: [false, false, false],
       championCount: 0,
     },
+    draft: createInitialDraftState(0),
     matchesPlayed: 0,
     matchesWon: 0,
     goalsScored: 0,
@@ -50,6 +62,29 @@ export function loadSaveState(): SaveState {
       parsed.starting11Ids.every((id) => Boolean(mergedOwned[id]))
         ? parsed.starting11Ids
         : fallback.starting11Ids;
+
+    const validDraft: DraftState =
+      parsed.draft &&
+      typeof parsed.draft === 'object' &&
+      Array.isArray(parsed.draft.slots) &&
+      parsed.draft.slots.length === 11
+        ? {
+            slots: parsed.draft.slots,
+            currentPickSlot:
+              typeof parsed.draft.currentPickSlot === 'number'
+                ? Math.max(0, Math.min(11, parsed.draft.currentPickSlot))
+                : 0,
+            currentOptions: Array.isArray(parsed.draft.currentOptions)
+              ? parsed.draft.currentOptions
+              : generateDraftOptionsForSlot(0, []),
+            challengeStage: parsed.draft.challengeStage === 1 ? 1 : 0,
+            completedStages:
+              Array.isArray(parsed.draft.completedStages) && parsed.draft.completedStages.length === 2
+                ? parsed.draft.completedStages.map(Boolean)
+                : [false, false],
+            draftWins: typeof parsed.draft.draftWins === 'number' ? parsed.draft.draftWins : 0,
+          }
+        : fallback.draft;
 
     return {
       wafers: typeof parsed.wafers === 'number' && parsed.wafers >= 0 ? parsed.wafers : fallback.wafers,
@@ -83,6 +118,7 @@ export function loadSaveState(): SaveState {
                   : 0,
             }
           : fallback.tournament,
+      draft: validDraft,
       matchesPlayed: typeof parsed.matchesPlayed === 'number' ? parsed.matchesPlayed : 0,
       matchesWon: typeof parsed.matchesWon === 'number' ? parsed.matchesWon : 0,
       goalsScored: typeof parsed.goalsScored === 'number' ? parsed.goalsScored : 0,

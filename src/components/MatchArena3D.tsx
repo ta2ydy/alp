@@ -23,9 +23,10 @@ import {
   createIceCreamTexture,
   createWaferBlockTexture,
 } from '../three/textures';
+import { DRAFT_OPPONENTS } from '../data/players';
 import { MatchConfig, MatchResult, PlayerCardData } from '../types/game';
 import { soundEngine } from '../utils/audio';
-import { Trophy, Volume2, VolumeX, ArrowLeft, Sparkles, Flame, Cookie } from 'lucide-react';
+import { Trophy, Volume2, VolumeX, ArrowLeft, Sparkles, Flame, Cookie, ShieldAlert } from 'lucide-react';
 
 interface MatchArena3DProps {
   matchConfig: MatchConfig;
@@ -121,12 +122,17 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
     gen: 100,
     visible: false,
   });
+  const [pressActiveUi, setPressActiveUi] = useState(false);
+  const [pressStaminaUi, setPressStaminaUi] = useState(100);
+  const [pressLockedUi, setPressLockedUi] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [matchEndedResult, setMatchEndedResult] = useState<MatchResult | null>(null);
 
   // Input refs (updated from keyboard & touch joystick without re-rendering WebGL)
   const keysRef = useRef<Record<string, boolean>>({});
   const joyRef = useRef<{ active: boolean; dx: number; dy: number }>({ active: false, dx: 0, dy: 0 });
+  const pressHeldRef = useRef(false);
+  const pressTapTimerRef = useRef(0);
   const actionQueueRef = useRef<{ pass: boolean; shoot: boolean; power: boolean }>({
     pass: false,
     shoot: false,
@@ -149,10 +155,21 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         actionQueueRef.current.shoot = true;
       } else if (e.key === 'Shift') {
         actionQueueRef.current.power = true;
+      } else if (k === 'q' || k === 'c') {
+        if (!e.repeat) {
+          pressTapTimerRef.current = 0.55;
+        }
+        pressHeldRef.current = true;
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.key.toLowerCase()] = false;
+      const k = e.key.toLowerCase();
+      keysRef.current[k] = false;
+      if (k === 'q' || k === 'c') {
+        if (!keysRef.current['q'] && !keysRef.current['c']) {
+          pressHeldRef.current = false;
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -319,8 +336,12 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
     ];
     const candyRainItems: CandyRainItem[] = [];
 
-    // Build 5v5 Squads
-    const playerSquad5 = selectMatchSquad(starting11);
+    // Build 5v5 Squads (use temporary Draft squad if in Draft mode)
+    const activeRosterSource =
+      matchConfig.mode === 'draft' && matchConfig.draftSquad && matchConfig.draftSquad.length >= 5
+        ? matchConfig.draftSquad
+        : starting11;
+    const playerSquad5 = selectMatchSquad(activeRosterSource);
     const playerSlots: Array<{ role: 'GK' | 'DEF' | 'MID' | 'FWD'; x: number; z: number }> = [
       { role: 'GK', x: -21.5, z: 0 },
       { role: 'DEF', x: -13.5, z: 0 },
@@ -445,6 +466,12 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
     let lastReportedBuff = 0;
     let trailSpawnAcc = 0;
     let cheerBoost = 0;
+    let pressStamina = 100;
+    let pressCooldownLocked = false;
+    let activePressTeammateIdx = -1;
+    let lastReportedPressStamina = 100;
+    let lastReportedPressActive = false;
+    let lastReportedPressLocked = false;
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -683,6 +710,8 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             const totalWafers = baseWafers + goalBonus + wafersBrokenTotal;
             let goldReward = won ? 3 : 1;
             let tournamentChampion = false;
+            let draftChampion = false;
+            let extraDraftWafers = 0;
 
             if (matchConfig.mode === 'tournament') {
               if (won && matchConfig.roundIndex === 2) {
@@ -693,17 +722,27 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
               } else {
                 goldReward = 1;
               }
+            } else if (matchConfig.mode === 'draft') {
+              const stageMeta = DRAFT_OPPONENTS[matchConfig.draftStageIndex ?? 0];
+              if (won && stageMeta) {
+                goldReward = stageMeta.goldReward;
+                extraDraftWafers = stageMeta.waferReward;
+                draftChampion = (matchConfig.draftStageIndex ?? 0) === 1;
+              } else {
+                goldReward = 1;
+              }
             }
 
             const result: MatchResult = {
               playerScore: pScore,
               opponentScore: aScore,
               won,
-              wafersEarned: totalWafers + (tournamentChampion ? 250 : 0),
+              wafersEarned: totalWafers + (tournamentChampion ? 250 : 0) + extraDraftWafers,
               waferBlocksBroken: waferBlocksCount,
               goldChocolateEarned: goldReward,
               mode: matchConfig.mode,
               tournamentChampion,
+              draftChampion,
             };
             setMatchEndedResult(result);
           }
@@ -815,6 +854,56 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             }
           }
 
+          // Team Press (Second Defender Press) Logic
+          if (pressTapTimerRef.current > 0) {
+            pressTapTimerRef.current = Math.max(0, pressTapTimerRef.current - dt);
+          }
+          const userWantsPress = pressHeldRef.current || pressTapTimerRef.current > 0;
+          const opponentPossessing = lastTouchActor?.team === 'ai' || minAiDist < 2.6;
+          const canExecutePress = userWantsPress && !pressCooldownLocked && pressStamina > 0;
+          const pressIsActiveNow = canExecutePress && opponentPossessing;
+
+          if (canExecutePress) {
+            pressStamina = Math.max(0, pressStamina - 28 * dt);
+            if (pressStamina <= 0) {
+              pressCooldownLocked = true;
+              pressTapTimerRef.current = 0;
+            }
+          } else {
+            pressStamina = Math.min(100, pressStamina + 22 * dt);
+            if (pressCooldownLocked && pressStamina >= 35) {
+              pressCooldownLocked = false;
+            }
+          }
+
+          // Pick nearest AI-controlled outfield teammate to apply double-team pressure
+          activePressTeammateIdx = -1;
+          if (pressIsActiveNow) {
+            let bestMateDist = Infinity;
+            for (let i = 1; i < 5; i++) {
+              if (i === activePlayerIdx) continue;
+              const d = actors[i].pos.distanceTo(ballPos);
+              if (d < bestMateDist) {
+                bestMateDist = d;
+                activePressTeammateIdx = i;
+              }
+            }
+          }
+
+          const roundedStamina = Math.round(pressStamina);
+          if (Math.abs(roundedStamina - lastReportedPressStamina) >= 2 || roundedStamina === 0 || roundedStamina === 100) {
+            lastReportedPressStamina = roundedStamina;
+            setPressStaminaUi(roundedStamina);
+          }
+          if (pressIsActiveNow !== lastReportedPressActive) {
+            lastReportedPressActive = pressIsActiveNow;
+            setPressActiveUi(pressIsActiveNow);
+          }
+          if (pressCooldownLocked !== lastReportedPressLocked) {
+            lastReportedPressLocked = pressCooldownLocked;
+            setPressLockedUi(pressCooldownLocked);
+          }
+
           // Update All 10 Actors
           for (let i = 0; i < actors.length; i++) {
             const actor = actors[i];
@@ -822,6 +911,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             if (actor.tackleCooldown > 0) actor.tackleCooldown = Math.max(0, actor.tackleCooldown - dt);
 
             const isActiveUser = i === activePlayerIdx;
+            const isPressingMate = i === activePressTeammateIdx;
             const baseSpeed = 9.4 * actor.speedMult * (isActiveUser ? buffSpeed : 1.0);
 
             if (actor.animState === 'tackle' && actor.stateTimer < 0.42) {
@@ -862,17 +952,35 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
                   kickBallFromActor(actor, clearDir, (Math.random() - 0.5) * 0.7, 19, 3.2, false);
                 }
               } else if (actor.team === 'player') {
-                // Friendly teammate AI positioning
-                const ballSideShift = THREE.MathUtils.clamp(ballPos.x * 0.35, -7, 8);
-                const targetX = THREE.MathUtils.clamp(actor.homePos.x + ballSideShift, -PITCH_HALF_X + 3, PITCH_HALF_X - 3);
-                const targetZ = THREE.MathUtils.clamp(actor.homePos.z + ballPos.z * 0.25, -PITCH_HALF_Z + 2, PITCH_HALF_Z - 2);
-                const dx = targetX - actor.pos.x;
-                const dz = targetZ - actor.pos.z;
-                const dist = Math.hypot(dx, dz);
-                if (dist > 0.6) {
-                  const spd = Math.min(baseSpeed * 0.75, dist * 2.5);
-                  desiredVx = (dx / dist) * spd;
-                  desiredVz = (dz / dist) * spd;
+                if (isPressingMate) {
+                  // Aggressive Second-Defender Press toward ball carrier!
+                  const dx = ballPos.x - actor.pos.x;
+                  const dz = ballPos.z - actor.pos.z;
+                  const dist = Math.hypot(dx, dz) || 1;
+                  const pressSpd = baseSpeed * 1.28;
+                  desiredVx = (dx / dist) * pressSpd;
+                  desiredVz = (dz / dist) * pressSpd;
+
+                  if (dist < 1.5 && actor.tackleCooldown <= 0) {
+                    actor.animState = 'tackle';
+                    actor.stateTimer = 0;
+                    actor.tackleCooldown = 1.25;
+                    actor.vel.set((dx / dist) * 14.5, 0, (dz / dist) * 14.5);
+                    kickBallFromActor(actor, 1, (Math.random() - 0.5) * 0.45, 13.5, 1.3, false);
+                  }
+                } else {
+                  // Friendly teammate AI positioning
+                  const ballSideShift = THREE.MathUtils.clamp(ballPos.x * 0.35, -7, 8);
+                  const targetX = THREE.MathUtils.clamp(actor.homePos.x + ballSideShift, -PITCH_HALF_X + 3, PITCH_HALF_X - 3);
+                  const targetZ = THREE.MathUtils.clamp(actor.homePos.z + ballPos.z * 0.25, -PITCH_HALF_Z + 2, PITCH_HALF_Z - 2);
+                  const dx = targetX - actor.pos.x;
+                  const dz = targetZ - actor.pos.z;
+                  const dist = Math.hypot(dx, dz);
+                  if (dist > 0.6) {
+                    const spd = Math.min(baseSpeed * 0.75, dist * 2.5);
+                    desiredVx = (dx / dist) * spd;
+                    desiredVz = (dz / dist) * spd;
+                  }
                 }
               } else {
                 // Opponent AI
@@ -1036,6 +1144,14 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         a.rig.root.rotation.y = a.facingAngle;
         a.rig.activeRing.visible = i === activePlayerIdx;
         a.rig.passRing.visible = false;
+        const isPressRingVisible = i === activePressTeammateIdx && !matchOver && goalFreezeTimer <= 0;
+        a.rig.pressRing.visible = isPressRingVisible;
+        if (isPressRingVisible) {
+          const pulseScale = 1 + Math.sin(elapsedTotal * 14) * 0.14;
+          a.rig.pressRing.scale.setScalar(pulseScale);
+          (a.rig.pressRing.material as THREE.MeshBasicMaterial).opacity =
+            0.7 + Math.sin(elapsedTotal * 14) * 0.25;
+        }
         const speedRatio = Math.min(1, Math.hypot(a.vel.x, a.vel.z) / 10);
         animatePlayerRig(a.rig, a.animState, speedRatio, dt, a.stateTimer);
       }
@@ -1317,6 +1433,13 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
               <span>Çikolatalı Dondurma · 1.5x Hız ({chocolateBuffSec.toFixed(1)} sn)</span>
             </div>
           )}
+
+          {pressActiveUi && (
+            <div className="flex items-center gap-1.5 rounded-lg border border-orange-400/80 bg-[#5c160b]/95 px-3 py-1 text-xs font-black tracking-wide text-orange-200 shadow-lg">
+              <ShieldAlert className="h-3.5 w-3.5 text-orange-400" />
+              <span>PRES AKTİF!</span>
+            </div>
+          )}
         </div>
 
         {/* Live Wafer Counter + Mute */}
@@ -1382,10 +1505,12 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
           </div>
 
           {/* Subtle PC Keyboard Legend */}
-          <div className="hidden rounded-xl border border-white/15 bg-[#1a0d2e]/85 px-4 py-2 text-xs font-semibold text-purple-100 shadow-lg lg:flex lg:items-center lg:gap-4">
+          <div className="hidden rounded-xl border border-white/15 bg-[#1a0d2e]/85 px-4 py-2 text-xs font-semibold text-purple-100 shadow-lg lg:flex lg:items-center lg:gap-3.5">
             <span>WASD / Oklar: Hareket</span>
             <span aria-hidden="true">·</span>
-            <span>Boşluk: Pas / Müdahale</span>
+            <span>Boşluk: Pas</span>
+            <span aria-hidden="true">·</span>
+            <span className="text-orange-300">Q / C: Pres</span>
             <span aria-hidden="true">·</span>
             <span>E: Şut</span>
             <span aria-hidden="true">·</span>
@@ -1393,7 +1518,43 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
           </div>
 
           {/* Mobile / Clickable Action Buttons */}
-          <div className="pointer-events-auto flex items-end gap-2.5 sm:gap-3">
+          <div className="pointer-events-auto flex items-end gap-2 sm:gap-2.5">
+            <button
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                pressHeldRef.current = true;
+                pressTapTimerRef.current = 0.55;
+              }}
+              onPointerUp={() => {
+                pressHeldRef.current = false;
+              }}
+              onPointerCancel={() => {
+                pressHeldRef.current = false;
+              }}
+              className={`fc-gloss-btn relative flex h-16 w-16 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 font-display text-xs font-black shadow-xl sm:h-18 sm:w-18 ${
+                pressLockedUi
+                  ? 'border-slate-500/70 bg-slate-800/90 text-slate-300'
+                  : pressActiveUi
+                    ? 'border-orange-200 bg-gradient-to-b from-orange-500 to-red-700 text-white'
+                    : 'border-orange-300/75 bg-gradient-to-b from-orange-500 to-rose-700 text-white'
+              }`}
+            >
+              <ShieldAlert className="h-3.5 w-3.5" />
+              <span>PRES</span>
+              <span className="text-[10px] font-semibold text-orange-100">
+                {pressLockedUi ? 'Doluyor' : 'Q / C'}
+              </span>
+              {/* Stamina / Cooldown bar */}
+              <div className="absolute inset-x-1.5 bottom-1 h-1.5 overflow-hidden rounded-full bg-black/50">
+                <div
+                  className={`h-full transition-all duration-75 ${
+                    pressLockedUi ? 'bg-rose-400' : 'bg-amber-300'
+                  }`}
+                  style={{ width: `${pressStaminaUi}%` }}
+                />
+              </div>
+            </button>
+
             <button
               onPointerDown={() => {
                 actionQueueRef.current.pass = true;
@@ -1434,7 +1595,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
               <Trophy className="h-9 w-9" />
             </div>
             <h2 className="mt-3 font-display text-3xl font-black text-white">
-              {matchEndedResult.tournamentChampion
+              {matchEndedResult.tournamentChampion || matchEndedResult.draftChampion
                 ? 'ŞAMPİYON OLDUN!'
                 : matchEndedResult.won
                   ? 'MUHTEŞEM ZAFER!'

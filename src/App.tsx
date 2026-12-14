@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { DraftScreen } from './components/DraftScreen';
 import { HomeHubScreen } from './components/HomeHubScreen';
 import { MatchArena3D } from './components/MatchArena3D';
 import { SquadScreen } from './components/SquadScreen';
@@ -6,14 +7,24 @@ import { StoreScreen } from './components/StoreScreen';
 import { TopBar } from './components/TopBar';
 import { TournamentScreen } from './components/TournamentScreen';
 import {
+  calculateDraftStats,
   calculateTeamGen,
+  generateDraftOptionsForSlot,
   getQuickMatchOpponent,
   getUpgradeCost,
   STORE_PLAYERS,
 } from './data/players';
-import { MatchConfig, MatchResult, SaveState, ScreenId, TournamentOpponent } from './types/game';
+import {
+  DraftOpponent,
+  MatchConfig,
+  MatchResult,
+  PlayerCardData,
+  SaveState,
+  ScreenId,
+  TournamentOpponent,
+} from './types/game';
 import { soundEngine } from './utils/audio';
-import { loadSaveState, saveGameState } from './utils/storage';
+import { createInitialDraftState, loadSaveState, saveGameState } from './utils/storage';
 
 export default function App() {
   const [saveState, setSaveState] = useState<SaveState>(() => loadSaveState());
@@ -178,6 +189,55 @@ export default function App() {
     }));
   };
 
+  const handlePickDraftCard = (card: PlayerCardData) => {
+    soundEngine.playUpgrade();
+    setSaveState((prev) => {
+      const slotIdx = prev.draft.currentPickSlot;
+      if (slotIdx >= 11) return prev;
+      const nextSlots = [...prev.draft.slots];
+      nextSlots[slotIdx] = card;
+      const nextPickSlot = slotIdx + 1;
+      const pickedNames = nextSlots.filter((p): p is PlayerCardData => Boolean(p)).map((p) => p.name);
+      const nextOptions =
+        nextPickSlot < 11 ? generateDraftOptionsForSlot(nextPickSlot, pickedNames) : [];
+
+      return {
+        ...prev,
+        draft: {
+          ...prev.draft,
+          slots: nextSlots,
+          currentPickSlot: nextPickSlot,
+          currentOptions: nextOptions,
+        },
+      };
+    });
+  };
+
+  const handleResetDraft = () => {
+    setSaveState((prev) => ({
+      ...prev,
+      draft: createInitialDraftState(prev.draft.draftWins),
+    }));
+  };
+
+  const handleStartDraftMatch = (opp: DraftOpponent) => {
+    const draftedSquad = saveState.draft.slots.filter((p): p is PlayerCardData => Boolean(p));
+    if (draftedSquad.length < 11) return;
+    setActiveMatchConfig({
+      mode: 'draft',
+      draftStageIndex: opp.stageIndex,
+      draftSquad: draftedSquad,
+      opponentName: opp.clubName,
+      opponentClubColor: opp.clubBadgeColor,
+      opponentKitPrimary: opp.kitPrimary,
+      opponentKitSecondary: opp.kitSecondary,
+      opponentGen: opp.teamGen,
+      aiDifficulty: opp.aiDifficulty,
+      opponentPlayerNames: opp.rosterNames,
+    });
+    setCurrentScreen('match');
+  };
+
   const handleMatchFinish = (result: MatchResult) => {
     setSaveState((prev) => {
       const nextTournament = {
@@ -199,6 +259,23 @@ export default function App() {
         }
       }
 
+      const nextDraft = {
+        ...prev.draft,
+        completedStages: [...prev.draft.completedStages],
+      };
+
+      if (result.mode === 'draft' && activeMatchConfig?.draftStageIndex !== undefined) {
+        const sIdx = activeMatchConfig.draftStageIndex;
+        if (result.won) {
+          nextDraft.completedStages[sIdx] = true;
+          if (sIdx === 1) {
+            nextDraft.draftWins += 1;
+          } else {
+            nextDraft.challengeStage = 1;
+          }
+        }
+      }
+
       return {
         ...prev,
         wafers: prev.wafers + result.wafersEarned,
@@ -207,18 +284,19 @@ export default function App() {
         matchesWon: prev.matchesWon + (result.won ? 1 : 0),
         goalsScored: prev.goalsScored + result.playerScore,
         tournament: nextTournament,
+        draft: nextDraft,
       };
     });
 
-    const wasTournament = result.mode === 'tournament';
+    const mode = result.mode;
     setActiveMatchConfig(null);
-    setCurrentScreen(wasTournament ? 'tournament' : 'hub');
+    setCurrentScreen(mode === 'tournament' ? 'tournament' : mode === 'draft' ? 'draft' : 'hub');
   };
 
   const handleAbortMatch = () => {
-    const wasTournament = activeMatchConfig?.mode === 'tournament';
+    const mode = activeMatchConfig?.mode;
     setActiveMatchConfig(null);
-    setCurrentScreen(wasTournament ? 'tournament' : 'hub');
+    setCurrentScreen(mode === 'tournament' ? 'tournament' : mode === 'draft' ? 'draft' : 'hub');
   };
 
   return (
@@ -263,6 +341,15 @@ export default function App() {
         />
       )}
 
+      {currentScreen === 'draft' && (
+        <DraftScreen
+          draftState={saveState.draft}
+          onPickCard={handlePickDraftCard}
+          onStartDraftMatch={handleStartDraftMatch}
+          onResetDraft={handleResetDraft}
+        />
+      )}
+
       {currentScreen === 'tournament' && (
         <TournamentScreen
           saveState={saveState}
@@ -276,7 +363,11 @@ export default function App() {
         <MatchArena3D
           matchConfig={activeMatchConfig}
           starting11={starting11}
-          teamGen={teamGen}
+          teamGen={
+            activeMatchConfig.mode === 'draft'
+              ? calculateDraftStats(saveState.draft.slots).draftGen
+              : teamGen
+          }
           muted={saveState.muted}
           onToggleMute={handleToggleMute}
           onMatchFinish={handleMatchFinish}

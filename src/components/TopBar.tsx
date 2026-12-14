@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScreenId } from '../types/game';
 import { soundEngine } from '../utils/audio';
-import { Cookie, Crown, Home, Shield, ShoppingBag, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { Cookie, Crown, Home, Layers, Shield, ShoppingBag, Trophy, Volume2, VolumeX } from 'lucide-react';
 
 interface TopBarProps {
   currentScreen: ScreenId;
@@ -25,8 +25,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   const navItems: Array<{ id: ScreenId; label: string; icon: React.ReactNode }> = [
     { id: 'hub', label: 'Ana Merkez', icon: <Home className="h-4 w-4" /> },
     { id: 'squad', label: 'Kadro', icon: <Shield className="h-4 w-4" /> },
-    { id: 'tournament', label: 'Turnuva', icon: <Trophy className="h-4 w-4" /> },
     { id: 'store', label: 'Mağaza', icon: <ShoppingBag className="h-4 w-4" /> },
+    { id: 'draft', label: 'Draft', icon: <Layers className="h-4 w-4" /> },
+    { id: 'tournament', label: 'Turnuva', icon: <Trophy className="h-4 w-4" /> },
   ];
 
   return (
