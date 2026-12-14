@@ -1,0 +1,6 @@
+{
+  "name": "Şeker Ligi FC 3D",
+  "description": "Tatlı ve şeker dünyasında geçen, 3D stadyum ve animasyonlu futbolculara sahip çocuk dostu arcade futbol oyunu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

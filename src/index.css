@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: #120b1e;
+    color: #ffffff;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Glossy arcade card surface without backdrop-filter for smooth WebGL performance */
+.fc-card {
+  background: linear-gradient(160deg, rgba(44, 24, 72, 0.96) 0%, rgba(24, 14, 42, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 32px rgba(6, 3, 14, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.fc-card-gold {
+  background: linear-gradient(155deg, rgba(102, 57, 12, 0.96) 0%, rgba(44, 22, 8, 0.98) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 14px 34px rgba(18, 9, 2, 0.5), inset 0 1px 0 rgba(254, 240, 138, 0.35);
+}
+
+.fc-card-legend {
+  background: linear-gradient(150deg, rgba(114, 24, 78, 0.96) 0%, rgba(46, 12, 54, 0.98) 55%, rgba(28, 11, 44, 0.98) 100%);
+  border: 1px solid rgba(244, 114, 182, 0.55);
+  box-shadow: 0 16px 38px rgba(32, 6, 38, 0.55), inset 0 1px 0 rgba(251, 207, 232, 0.4);
+}
+
+.fc-gloss-btn {
+  position: relative;
+  overflow: hidden;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease;
+}
+
+.fc-gloss-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Custom thin scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(18, 11, 30, 0.6);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.45);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.65);
+}
