@@ -6,7 +6,9 @@ import {
 } from '../data/kits';
 import { KitPatternId, PlayerCardData, TeamKitConfig } from '../types/game';
 import { soundEngine } from '../utils/audio';
+import { KitPreview3D } from './KitPreview3D';
 import {
+  Box,
   Check,
   Palette,
   RotateCcw,
@@ -120,6 +122,7 @@ export const KitsScreen: React.FC<KitsScreenProps> = ({
   onUpdateKit,
   onResetKit,
 }) => {
+  const [previewMode, setPreviewMode] = useState<'3d' | '2d'>('3d');
   const [viewSide, setViewSide] = useState<'front' | 'back'>('front');
   const [activeSlot, setActiveSlot] = useState<ColorSlotKey>('primaryColor');
   const [savedFeedback, setSavedFeedback] = useState<string | null>(null);
@@ -229,53 +232,90 @@ export const KitsScreen: React.FC<KitsScreenProps> = ({
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Live 2D Full Kit Preview */}
-        <div className="fc-card-gold flex flex-col items-center justify-between rounded-3xl p-6 lg:col-span-5">
-          <div className="flex w-full items-center justify-between gap-2">
+        {/* Left: Live 3D Player & 2D Kit Preview */}
+        <div className="fc-card-gold flex flex-col items-center justify-between rounded-3xl p-5 sm:p-6 lg:col-span-5">
+          <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-[11px] font-black tracking-wider text-amber-300 uppercase">
-                CANLI FORMA ÖNİZLEME
+                ANLIK FORMA ÖNİZLEME
               </div>
               <div className="font-display text-lg font-black text-white">
                 {activePatternMeta.label}
               </div>
             </div>
-            <div className="flex rounded-xl border border-white/15 bg-black/40 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  setViewSide('front');
-                }}
-                className={`rounded-lg px-3 py-1 text-xs font-extrabold transition ${
-                  viewSide === 'front'
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'text-purple-100/80 hover:text-white'
-                }`}
-              >
-                Ön
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  setViewSide('back');
-                }}
-                className={`rounded-lg px-3 py-1 text-xs font-extrabold transition ${
-                  viewSide === 'back'
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'text-purple-100/80 hover:text-white'
-                }`}
-              >
-                Arka
-              </button>
+            <div className="flex items-center gap-1.5">
+              <div className="flex rounded-xl border border-white/15 bg-black/40 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setPreviewMode('3d');
+                  }}
+                  className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                    previewMode === '3d'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-purple-100/80 hover:text-white'
+                  }`}
+                >
+                  <Box className="h-3.5 w-3.5" />
+                  <span>3D Oyuncu</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setPreviewMode('2d');
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                    previewMode === '2d'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-purple-100/80 hover:text-white'
+                  }`}
+                >
+                  2D Şema
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Full Uniform Stage */}
-          <div className="my-4 flex w-full flex-col items-center justify-center rounded-2xl border border-white/10 bg-[radial-gradient(circle_at_50%_35%,_rgba(255,255,255,0.12),_rgba(14,7,26,0.85))] py-6">
-            {/* Jersey SVG */}
-            <svg viewBox="0 0 160 148" className="h-48 w-48 drop-shadow-2xl">
+          {previewMode === '3d' ? (
+            <div className="my-1 w-full">
+              <KitPreview3D kit={kit} player={featuredPlayer} />
+            </div>
+          ) : (
+            <div className="my-2 flex w-full flex-col items-center justify-center rounded-2xl border border-white/10 bg-[radial-gradient(circle_at_50%_35%,_rgba(255,255,255,0.12),_rgba(14,7,26,0.85))] py-5">
+              <div className="mb-2 flex rounded-xl border border-white/15 bg-black/40 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setViewSide('front');
+                  }}
+                  className={`rounded-lg px-3 py-1 text-xs font-extrabold transition ${
+                    viewSide === 'front'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-purple-100/80 hover:text-white'
+                  }`}
+                >
+                  Ön
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setViewSide('back');
+                  }}
+                  className={`rounded-lg px-3 py-1 text-xs font-extrabold transition ${
+                    viewSide === 'back'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-purple-100/80 hover:text-white'
+                  }`}
+                >
+                  Arka
+                </button>
+              </div>
+              {/* Jersey SVG */}
+              <svg viewBox="0 0 160 148" className="h-48 w-48 drop-shadow-2xl">
               <defs>
                 <clipPath id="main-kit-clip">
                   <path d="M46 20 L64 15 Q80 28 96 15 L114 20 L146 47 L132 72 L114 61 L114 138 L46 138 L46 61 L28 72 L14 47 Z" />
@@ -478,8 +518,9 @@ export const KitsScreen: React.FC<KitsScreenProps> = ({
               </div>
             </div>
           </div>
+          )}
 
-          <div className="w-full rounded-2xl border border-white/10 bg-black/35 p-3.5 text-center">
+          <div className="mt-3 w-full rounded-2xl border border-white/10 bg-black/35 p-3.5 text-center">
             <div className="text-xs font-bold text-amber-200">
               Model Oyuncu: {featuredPlayer.name} (#{featuredPlayer.jerseyNumber})
             </div>
