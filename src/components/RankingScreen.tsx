@@ -54,6 +54,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
 
   const [sortBy, setSortBy] = useState<SortKey>('teamGen');
   const [scope, setScope] = useState<ScopeFilter>('all');
+  const [cityFilter, setCityFilter] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
   // Optional friend comparison form state
@@ -116,12 +117,13 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
 
     const filtered = combined.filter((entry) => {
       if (scope === 'city') {
-        return entry.city.toLowerCase() === saveState.profile.city.toLowerCase();
+        const targetCity = cityFilter || saveState.profile.city;
+        return entry.city.toLocaleLowerCase('tr-TR') === targetCity.toLocaleLowerCase('tr-TR');
       }
       if (scope === 'group') {
         return (
-          entry.schoolOrGroup.trim().toLowerCase() ===
-          saveState.profile.schoolOrGroup.trim().toLowerCase()
+          entry.schoolOrGroup.trim().toLocaleLowerCase('tr-TR') ===
+          saveState.profile.schoolOrGroup.trim().toLocaleLowerCase('tr-TR')
         );
       }
       return true;
@@ -144,11 +146,11 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
       }
       return b.wafers - a.wafers;
     });
-  }, [selfEntry, deviceAccountRows, saveState.customRivals, saveState.profile, scope, sortBy]);
+  }, [selfEntry, deviceAccountRows, saveState.customRivals, saveState.profile, scope, cityFilter, sortBy]);
 
   const selfRank = useMemo(() => {
     const idx = sortedRows.findIndex((r) => r.isSelf);
-    return idx >= 0 ? idx + 1 : 1;
+    return idx >= 0 ? idx + 1 : null;
   }, [sortedRows]);
 
   const handleSaveProfile = (e: React.FormEvent) => {
@@ -227,7 +229,8 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
         <div className="flex items-center gap-3 rounded-2xl border border-amber-300/40 bg-black/35 px-4 py-2">
           <div className="text-xs font-bold text-amber-200">SIRAN</div>
           <div className="font-mono-num text-2xl font-black text-amber-300">
-            #{selfRank} <span className="text-xs font-bold text-white/60">/ {sortedRows.length}</span>
+            {selfRank !== null ? `#${selfRank}` : '—'}{' '}
+            <span className="text-xs font-bold text-white/60">/ {sortedRows.length}</span>
           </div>
         </div>
       </div>
@@ -502,43 +505,73 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
 
           {/* Filter & Sort Controls */}
           <div className="fc-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5">
-            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-black/30 p-1">
-              <button
-                type="button"
-                onClick={() => {
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1 rounded-xl bg-black/30 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setScope('all');
+                    setCityFilter('');
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    scope === 'all' ? 'bg-amber-400 text-slate-950' : 'text-purple-100/80 hover:text-white'
+                  }`}
+                >
+                  Tüm Türkiye
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setScope('city');
+                    setCityFilter(saveState.profile.city);
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    scope === 'city' && (!cityFilter || cityFilter === saveState.profile.city)
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-purple-100/80 hover:text-white'
+                  }`}
+                >
+                  Şehrim ({saveState.profile.city})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    setScope('group');
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    scope === 'group' ? 'bg-amber-400 text-slate-950' : 'text-purple-100/80 hover:text-white'
+                  }`}
+                >
+                  Okul / Grubum
+                </button>
+              </div>
+
+              <select
+                aria-label="İl Seçerek Filtrele"
+                value={scope === 'city' ? cityFilter || saveState.profile.city : ''}
+                onChange={(e) => {
                   soundEngine.playUiClick();
-                  setScope('all');
+                  const val = e.target.value;
+                  if (!val) {
+                    setScope('all');
+                    setCityFilter('');
+                  } else {
+                    setScope('city');
+                    setCityFilter(val);
+                  }
                 }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  scope === 'all' ? 'bg-amber-400 text-slate-950' : 'text-purple-100/80 hover:text-white'
-                }`}
+                className="rounded-xl border border-white/15 bg-[#190c2e] px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-amber-400"
               >
-                Tüm Türkiye
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  setScope('city');
-                }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  scope === 'city' ? 'bg-amber-400 text-slate-950' : 'text-purple-100/80 hover:text-white'
-                }`}
-              >
-                Şehrim ({saveState.profile.city})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiClick();
-                  setScope('group');
-                }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  scope === 'group' ? 'bg-amber-400 text-slate-950' : 'text-purple-100/80 hover:text-white'
-                }`}
-              >
-                Okul / Grubum
-              </button>
+                <option value="">Tüm İller (81 İl)</option>
+                {TURKISH_CITIES.map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -584,7 +617,14 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10">
-                  {sortedRows.map((row, idx) => (
+                  {sortedRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-sm font-semibold text-purple-200/80">
+                        Seçilen şehir veya grupta henüz kayıtlı oyuncu görünmüyor.
+                      </td>
+                    </tr>
+                  ) : (
+                    sortedRows.map((row, idx) => (
                     <tr
                       key={row.id}
                       className={
@@ -646,7 +686,8 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                         </span>
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  )}
                 </tbody>
               </table>
             </div>

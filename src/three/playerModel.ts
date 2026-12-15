@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { KitPatternId } from '../types/game';
 import { createJerseyTexture } from './textures';
 
 export type PlayerAnimState =
@@ -15,6 +16,9 @@ export interface PlayerVisualSpec {
   jerseyNumber: number;
   kitPrimary: string;
   kitSecondary: string;
+  kitPattern?: KitPatternId;
+  shortsColor?: string;
+  socksColor?: string;
   skinTone: string;
   hairColor: string;
   hairStyle: 'short' | 'spiky' | 'curly' | 'sweatband' | 'bun';
@@ -107,8 +111,15 @@ export function buildArticulatedPlayer(
 
   const primaryColor = spec.isGoalkeeper ? '#10b981' : spec.kitPrimary;
   const secondaryColor = spec.isGoalkeeper ? '#fef08a' : spec.kitSecondary;
+  const pattern: KitPatternId = spec.isGoalkeeper ? 'classic' : spec.kitPattern || 'classic';
 
-  const jerseyTex = createJerseyTexture(spec.jerseyNumber, primaryColor, secondaryColor, anisotropy);
+  const jerseyTex = createJerseyTexture(
+    spec.jerseyNumber,
+    primaryColor,
+    secondaryColor,
+    anisotropy,
+    pattern
+  );
   disposables.push(jerseyTex);
 
   const skinMat = new THREE.MeshStandardMaterial({
@@ -127,12 +138,12 @@ export function buildArticulatedPlayer(
     metalness: 0.05,
   });
   const shortsMat = new THREE.MeshStandardMaterial({
-    color: spec.isGoalkeeper ? '#064e3b' : '#1e1b4b',
+    color: spec.isGoalkeeper ? '#064e3b' : spec.shortsColor || '#1e1b4b',
     roughness: 0.65,
     metalness: 0.04,
   });
   const sockMat = new THREE.MeshStandardMaterial({
-    color: secondaryColor,
+    color: spec.isGoalkeeper ? secondaryColor : spec.socksColor || secondaryColor,
     roughness: 0.55,
     metalness: 0.05,
   });

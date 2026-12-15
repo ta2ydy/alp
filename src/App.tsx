@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { AccountScreen } from './components/AccountScreen';
 import { DraftScreen } from './components/DraftScreen';
 import { HomeHubScreen } from './components/HomeHubScreen';
+import { KitsScreen } from './components/KitsScreen';
 import { MatchArena3D } from './components/MatchArena3D';
 import { RankingScreen } from './components/RankingScreen';
 import { SquadScreen } from './components/SquadScreen';
 import { StoreScreen } from './components/StoreScreen';
 import { TopBar } from './components/TopBar';
 import { TournamentScreen } from './components/TournamentScreen';
+import { DEFAULT_TEAM_KIT } from './data/kits';
 import {
   calculateDraftStats,
   calculateTeamGen,
@@ -26,6 +28,7 @@ import {
   RankingEntry,
   SaveState,
   ScreenId,
+  TeamKitConfig,
   TournamentOpponent,
 } from './types/game';
 import { soundEngine } from './utils/audio';
@@ -381,6 +384,13 @@ export default function App() {
     }));
   };
 
+  const handleUpdateKit = (kit: TeamKitConfig) => {
+    setSaveState((prev) => ({
+      ...prev,
+      kit,
+    }));
+  };
+
   return (
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_#2e1354_0%,_#160b26_55%,_#0d0717_100%)] text-white">
       {currentScreen !== 'match' && (
@@ -455,6 +465,15 @@ export default function App() {
         />
       )}
 
+      {currentScreen === 'kits' && featuredPlayer && (
+        <KitsScreen
+          kit={saveState.kit}
+          featuredPlayer={featuredPlayer}
+          onUpdateKit={handleUpdateKit}
+          onResetKit={() => handleUpdateKit({ ...DEFAULT_TEAM_KIT })}
+        />
+      )}
+
       {currentScreen === 'account' && (
         <AccountScreen
           activeAccount={activeAccount}
@@ -477,6 +496,7 @@ export default function App() {
               ? calculateDraftStats(saveState.draft.slots).draftGen
               : teamGen
           }
+          playerKit={saveState.kit}
           muted={saveState.muted}
           onToggleMute={handleToggleMute}
           onMatchFinish={handleMatchFinish}

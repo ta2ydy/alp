@@ -24,7 +24,7 @@ import {
   createWaferBlockTexture,
 } from '../three/textures';
 import { DRAFT_OPPONENTS } from '../data/players';
-import { MatchConfig, MatchResult, MatchStarAward, PlayerCardData, PlayerRarity } from '../types/game';
+import { MatchConfig, MatchResult, MatchStarAward, PlayerCardData, PlayerRarity, TeamKitConfig } from '../types/game';
 import { soundEngine } from '../utils/audio';
 import { Trophy, Volume2, VolumeX, ArrowLeft, Sparkles, Flame, Cookie, ShieldAlert, Crown, Star } from 'lucide-react';
 
@@ -32,6 +32,7 @@ interface MatchArena3DProps {
   matchConfig: MatchConfig;
   starting11: PlayerCardData[];
   teamGen: number;
+  playerKit: TeamKitConfig;
   muted: boolean;
   onToggleMute: () => void;
   onMatchFinish: (result: MatchResult) => void;
@@ -110,6 +111,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
   matchConfig,
   starting11,
   teamGen,
+  playerKit,
   muted,
   onToggleMute,
   onMatchFinish,
@@ -388,8 +390,11 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
       const rig = buildArticulatedPlayer(
         {
           jerseyNumber: p.jerseyNumber,
-          kitPrimary: '#e11d48',
-          kitSecondary: '#facc15',
+          kitPrimary: playerKit.primaryColor,
+          kitSecondary: playerKit.secondaryColor,
+          kitPattern: playerKit.pattern,
+          shortsColor: playerKit.shortsColor,
+          socksColor: playerKit.socksColor,
           skinTone: p.skinTone,
           hairColor: p.hairColor,
           hairStyle: p.hairStyle,
@@ -1647,7 +1652,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         container.removeChild(canvas);
       }
     };
-  }, [matchConfig, starting11]);
+  }, [matchConfig, starting11, playerKit]);
 
   // Virtual Joystick pointer handlers
   const updateJoystickFromPointer = (clientX: number, clientY: number) => {
@@ -1732,7 +1737,10 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         {/* Scoreboard */}
         <div className="flex flex-col items-center gap-1.5">
           <div className="flex items-center overflow-hidden rounded-xl border border-amber-300/40 bg-[#1a0d2e]/92 shadow-xl">
-            <div className="flex items-center gap-2 bg-rose-600/90 px-3 py-1.5 sm:px-4">
+            <div
+              className="flex items-center gap-2 px-3 py-1.5 sm:px-4"
+              style={{ backgroundColor: playerKit.primaryColor }}
+            >
               <span className="font-display text-xs font-black tracking-wide text-white sm:text-sm whitespace-nowrap">
                 TATLI İMP.
               </span>

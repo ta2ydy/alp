@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { KitPatternId } from '../types/game';
 
 function setupColorTexture(canvas: HTMLCanvasElement, anisotropy: number, repeatX = 1, repeatY = 1): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
@@ -263,7 +264,8 @@ export function createJerseyTexture(
   jerseyNumber: number,
   primaryHex: string,
   secondaryHex: string,
-  anisotropy: number
+  anisotropy: number,
+  pattern: KitPatternId = 'classic'
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -273,13 +275,60 @@ export function createJerseyTexture(
   ctx.fillStyle = primaryHex;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Vertical candy stripe accent
-  ctx.fillStyle = secondaryHex;
-  ctx.fillRect(108, 0, 40, 256);
-  ctx.fillRect(0, 224, 256, 32);
+  if (pattern === 'striped') {
+    // Çubuklu: crisp vertical stripes
+    ctx.fillStyle = secondaryHex;
+    const stripeWidth = 36;
+    for (let x = 22; x < 256; x += stripeWidth * 2) {
+      ctx.fillRect(x, 0, stripeWidth, 256);
+    }
+  } else if (pattern === 'halved') {
+    // Parçalı: half & half split
+    ctx.fillStyle = secondaryHex;
+    ctx.fillRect(128, 0, 128, 256);
+  } else if (pattern === 'hoops') {
+    // Yatay çizgili: horizontal hoops
+    ctx.fillStyle = secondaryHex;
+    const bandH = 38;
+    for (let y = 26; y < 256; y += bandH * 2) {
+      ctx.fillRect(0, y, 256, bandH);
+    }
+  } else if (pattern === 'sash') {
+    // Çapraz kuşak: diagonal sash
+    ctx.fillStyle = secondaryHex;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(66, 0);
+    ctx.lineTo(256, 190);
+    ctx.lineTo(256, 256);
+    ctx.lineTo(190, 256);
+    ctx.lineTo(0, 66);
+    ctx.closePath();
+    ctx.fill();
+  } else if (pattern === 'chevron') {
+    // V şevron: bold chest V stripe
+    ctx.fillStyle = secondaryHex;
+    ctx.beginPath();
+    ctx.moveTo(0, 32);
+    ctx.lineTo(128, 134);
+    ctx.lineTo(256, 32);
+    ctx.lineTo(256, 86);
+    ctx.lineTo(128, 188);
+    ctx.lineTo(0, 86);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    // Classic: clean center trim & hem
+    ctx.fillStyle = secondaryHex;
+    ctx.fillRect(112, 0, 32, 256);
+  }
 
-  // Back & front jersey badge/number
-  ctx.fillStyle = 'rgba(15, 10, 28, 0.45)';
+  // Bottom hem accent trim
+  ctx.fillStyle = secondaryHex;
+  ctx.fillRect(0, 230, 256, 26);
+
+  // Back & front jersey badge/number shield for crisp readability on any pattern
+  ctx.fillStyle = 'rgba(15, 10, 28, 0.56)';
   ctx.beginPath();
   ctx.roundRect(72, 58, 112, 112, 18);
   ctx.fill();

@@ -1,11 +1,14 @@
+import { DEFAULT_TEAM_KIT } from '../data/kits';
 import { calculateTeamGen, generateDraftOptionsForSlot, STARTER_PLAYERS } from '../data/players';
 import {
   AccountSummary,
   DraftState,
+  KitPatternId,
   PlayerCardData,
   PlayerProfile,
   RankingEntry,
   SaveState,
+  TeamKitConfig,
 } from '../types/game';
 
 const GUEST_STORAGE_KEY = 'seker_ligi_fc_3d_save_v1';
@@ -55,6 +58,7 @@ export function createInitialSaveState(profileOverride?: Partial<PlayerProfile>)
       city: profileOverride?.city?.trim() || 'İstanbul',
       schoolOrGroup: profileOverride?.schoolOrGroup?.trim() || 'Şeker Tayfa',
     },
+    kit: { ...DEFAULT_TEAM_KIT },
     customRivals: [],
     matchesPlayed: 0,
     matchesWon: 0,
@@ -172,6 +176,26 @@ function resolveSaveKey(accountId?: string | null): string {
   return id ? `${ACCOUNT_SAVE_PREFIX}${id}` : GUEST_STORAGE_KEY;
 }
 
+const VALID_PATTERNS: KitPatternId[] = ['classic', 'striped', 'halved', 'hoops', 'sash', 'chevron'];
+
+function isHexColor(val: unknown): val is string {
+  return typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim());
+}
+
+function parseKitConfig(rawKit: unknown, fallback: TeamKitConfig): TeamKitConfig {
+  if (!rawKit || typeof rawKit !== 'object') return fallback;
+  const k = rawKit as Partial<TeamKitConfig>;
+  return {
+    primaryColor: isHexColor(k.primaryColor) ? k.primaryColor.trim() : fallback.primaryColor,
+    secondaryColor: isHexColor(k.secondaryColor) ? k.secondaryColor.trim() : fallback.secondaryColor,
+    shortsColor: isHexColor(k.shortsColor) ? k.shortsColor.trim() : fallback.shortsColor,
+    socksColor: isHexColor(k.socksColor) ? k.socksColor.trim() : fallback.socksColor,
+    pattern: VALID_PATTERNS.includes(k.pattern as KitPatternId)
+      ? (k.pattern as KitPatternId)
+      : fallback.pattern,
+  };
+}
+
 export function parseSaveStateRaw(raw: string | null, profileOverride?: Partial<PlayerProfile>): SaveState {
   const fallback = createInitialSaveState(profileOverride);
   if (!raw) return fallback;
@@ -268,6 +292,7 @@ export function parseSaveStateRaw(raw: string | null, profileOverride?: Partial<
                   : fallback.profile.schoolOrGroup,
             }
           : fallback.profile,
+      kit: parseKitConfig(parsed.kit, fallback.kit),
       customRivals: Array.isArray(parsed.customRivals)
         ? parsed.customRivals.filter(
             (r): r is RankingEntry => Boolean(r && typeof r.id === 'string' && typeof r.playerName === 'string')

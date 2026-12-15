@@ -1,4 +1,4 @@
-export type ScreenId = 'hub' | 'squad' | 'store' | 'draft' | 'tournament' | 'ranking' | 'account' | 'match';
+export type ScreenId = 'hub' | 'squad' | 'store' | 'draft' | 'tournament' | 'ranking' | 'kits' | 'account' | 'match';
 
 export type PositionCode = 'KL' | 'STP' | 'SLB' | 'SĞB' | 'MO' | 'MOO' | 'SLK' | 'SĞK' | 'SNT';
 
@@ -143,6 +143,16 @@ export interface RankingEntry {
   isDeviceAccount?: boolean;
 }
 
+export type KitPatternId = 'classic' | 'striped' | 'halved' | 'hoops' | 'sash' | 'chevron';
+
+export interface TeamKitConfig {
+  primaryColor: string;
+  secondaryColor: string;
+  shortsColor: string;
+  socksColor: string;
+  pattern: KitPatternId;
+}
+
 export interface SaveState {
   wafers: number;
   goldChocolate: number;
@@ -153,6 +163,7 @@ export interface SaveState {
   tournament: TournamentState;
   draft: DraftState;
   profile: PlayerProfile;
+  kit: TeamKitConfig;
   customRivals: RankingEntry[];
   matchesPlayed: number;
   matchesWon: number;
