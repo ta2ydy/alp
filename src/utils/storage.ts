@@ -1,5 +1,5 @@
 import { generateDraftOptionsForSlot, STARTER_PLAYERS } from '../data/players';
-import { DraftState, PlayerCardData, SaveState } from '../types/game';
+import { DraftState, PlayerCardData, PlayerProfile, RankingEntry, SaveState } from '../types/game';
 
 const STORAGE_KEY = 'seker_ligi_fc_3d_save_v1';
 
@@ -34,6 +34,12 @@ export function createInitialSaveState(): SaveState {
       championCount: 0,
     },
     draft: createInitialDraftState(0),
+    profile: {
+      playerName: 'Tatlı Kaptan',
+      city: 'İstanbul',
+      schoolOrGroup: 'Şeker Tayfa',
+    },
+    customRivals: [],
     matchesPlayed: 0,
     matchesWon: 0,
     goalsScored: 0,
@@ -119,6 +125,28 @@ export function loadSaveState(): SaveState {
             }
           : fallback.tournament,
       draft: validDraft,
+      profile:
+        parsed.profile && typeof parsed.profile === 'object'
+          ? {
+              playerName:
+                typeof parsed.profile.playerName === 'string' && parsed.profile.playerName.trim()
+                  ? parsed.profile.playerName
+                  : fallback.profile.playerName,
+              city:
+                typeof parsed.profile.city === 'string' && parsed.profile.city.trim()
+                  ? parsed.profile.city
+                  : fallback.profile.city,
+              schoolOrGroup:
+                typeof parsed.profile.schoolOrGroup === 'string' && parsed.profile.schoolOrGroup.trim()
+                  ? parsed.profile.schoolOrGroup
+                  : fallback.profile.schoolOrGroup,
+            }
+          : fallback.profile,
+      customRivals: Array.isArray(parsed.customRivals)
+        ? (parsed.customRivals.filter(
+            (r): r is RankingEntry => Boolean(r && typeof r.id === 'string' && typeof r.playerName === 'string')
+          ))
+        : [],
       matchesPlayed: typeof parsed.matchesPlayed === 'number' ? parsed.matchesPlayed : 0,
       matchesWon: typeof parsed.matchesWon === 'number' ? parsed.matchesWon : 0,
       goalsScored: typeof parsed.goalsScored === 'number' ? parsed.goalsScored : 0,

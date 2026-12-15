@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScreenId } from '../types/game';
 import { soundEngine } from '../utils/audio';
-import { Cookie, Crown, Home, Layers, Shield, ShoppingBag, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { Cookie, Crown, Home, Layers, Medal, Shield, ShoppingBag, Trophy, Volume2, VolumeX } from 'lucide-react';
 
 interface TopBarProps {
   currentScreen: ScreenId;
@@ -28,6 +28,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     { id: 'store', label: 'Mağaza', icon: <ShoppingBag className="h-4 w-4" /> },
     { id: 'draft', label: 'Draft', icon: <Layers className="h-4 w-4" /> },
     { id: 'tournament', label: 'Turnuva', icon: <Trophy className="h-4 w-4" /> },
+    { id: 'ranking', label: 'Türkiye Sıralaması', icon: <Medal className="h-4 w-4" /> },
   ];
 
   return (
@@ -51,7 +52,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
 
         {/* Single-line Nav Tabs */}
-        <nav className="order-3 flex w-full items-center justify-between gap-1 rounded-xl bg-black/30 p-1 md:order-2 md:w-auto">
+        <nav className="order-3 flex w-full items-center gap-1 overflow-x-auto rounded-xl bg-black/30 p-1 lg:order-2 lg:w-auto">
           {navItems.map((item) => {
             const active = currentScreen === item.id;
             return (
@@ -62,7 +63,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   soundEngine.playUiClick();
                   onNavigate(item.id);
                 }}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors md:flex-initial sm:text-sm ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors lg:flex-initial ${
                   active
                     ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow'
                     : 'text-purple-100/80 hover:bg-white/10 hover:text-white'

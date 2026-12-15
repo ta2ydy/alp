@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DraftScreen } from './components/DraftScreen';
 import { HomeHubScreen } from './components/HomeHubScreen';
 import { MatchArena3D } from './components/MatchArena3D';
+import { RankingScreen } from './components/RankingScreen';
 import { SquadScreen } from './components/SquadScreen';
 import { StoreScreen } from './components/StoreScreen';
 import { TopBar } from './components/TopBar';
@@ -19,6 +20,8 @@ import {
   MatchConfig,
   MatchResult,
   PlayerCardData,
+  PlayerProfile,
+  RankingEntry,
   SaveState,
   ScreenId,
   TournamentOpponent,
@@ -299,6 +302,27 @@ export default function App() {
     setCurrentScreen(mode === 'tournament' ? 'tournament' : mode === 'draft' ? 'draft' : 'hub');
   };
 
+  const handleUpdateProfile = (profile: PlayerProfile) => {
+    setSaveState((prev) => ({
+      ...prev,
+      profile,
+    }));
+  };
+
+  const handleAddCustomRival = (entry: RankingEntry) => {
+    setSaveState((prev) => ({
+      ...prev,
+      customRivals: [entry, ...prev.customRivals],
+    }));
+  };
+
+  const handleRemoveCustomRival = (id: string) => {
+    setSaveState((prev) => ({
+      ...prev,
+      customRivals: prev.customRivals.filter((rival) => rival.id !== id),
+    }));
+  };
+
   return (
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_#2e1354_0%,_#160b26_55%,_#0d0717_100%)] text-white">
       {currentScreen !== 'match' && (
@@ -356,6 +380,16 @@ export default function App() {
           teamGen={teamGen}
           onStartTournamentMatch={handleStartTournamentMatch}
           onResetTournament={handleResetTournament}
+        />
+      )}
+
+      {currentScreen === 'ranking' && (
+        <RankingScreen
+          saveState={saveState}
+          teamGen={teamGen}
+          onUpdateProfile={handleUpdateProfile}
+          onAddCustomRival={handleAddCustomRival}
+          onRemoveCustomRival={handleRemoveCustomRival}
         />
       )}
 

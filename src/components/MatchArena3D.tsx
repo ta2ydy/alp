@@ -776,11 +776,14 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
               if (q.power || q.shoot) {
                 const isPower = q.power;
                 const targetX = PITCH_HALF_X + 0.5;
-                const aimZ = inLen > 0.2 ? THREE.MathUtils.clamp(ballPos.z + inZ * 5.2, -3.6, 3.6) : (Math.random() - 0.5) * 3.0;
+                const aimZ = inLen > 0.2 ? THREE.MathUtils.clamp(ballPos.z + inZ * 5.2, -3.5, 3.5) : (Math.random() - 0.5) * 2.8;
                 const dx = targetX - ballPos.x;
                 const dz = aimZ - ballPos.z;
                 const spd = (isPower ? 30 : 22) * activeActor.shootPower;
-                const lift = isPower ? 4.4 : 2.8;
+                const distToGoal = Math.max(4, dx);
+                const lift = isPower
+                  ? THREE.MathUtils.clamp(distToGoal * 0.14, 1.3, 3.3)
+                  : THREE.MathUtils.clamp(distToGoal * 0.11, 1.0, 2.6);
                 kickBallFromActor(activeActor, dx, dz, spd, lift, isPower);
               } else if (q.pass) {
                 // Find best teammate in aim direction or forward
@@ -1096,43 +1099,47 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             ballVel.y = 4.2;
           }
 
-          // Check Goal Scoring & Destructible Wafer Goal Frame Collisions
-          const inGoalMouthZ = Math.abs(ballPos.z) < GOAL_HALF_WIDTH - 0.25;
-          const underCrossbar = ballPos.y < GOAL_HEIGHT;
+          // Instant Goal Scoring & Non-Blocking Destructible Wafer Goal Structure
+          const inGoalMouthZ = Math.abs(ballPos.z) < GOAL_HALF_WIDTH - 0.32;
+          const underCrossbar = ballPos.y <= GOAL_HEIGHT - 0.1;
 
-          // Power Shot hits Goal Frame / Posts / Crossbar
-          if (Math.abs(ballPos.x) >= PITCH_HALF_X - 0.55 && Math.abs(ballPos.x) <= PITCH_HALF_X + 0.65) {
-            const nearPost = Math.abs(Math.abs(ballPos.z) - GOAL_HALF_WIDTH) < 0.68 && ballPos.y <= GOAL_HEIGHT + 0.5;
-            const nearBar = inGoalMouthZ && Math.abs(ballPos.y - GOAL_HEIGHT) < 0.62;
-            if (nearPost || nearBar) {
-              const targetBlocks = ballPos.x > 0 ? stadium.rightGoalBlocks : stadium.leftGoalBlocks;
-              if (isPowerShotBall) {
-                spawnWaferExplosion(targetBlocks, ballPos, 5);
-              }
-              ballVel.x = -ballVel.x * 0.72;
-              ballPos.x = Math.sign(ballPos.x) * (PITCH_HALF_X - 0.65);
-            }
-          }
-
-          // Goal Scored!
-          if (ballPos.x > PITCH_HALF_X + 0.25 && inGoalMouthZ && underCrossbar) {
+          // 1. Check Goal Line Crossing FIRST — goals count immediately without requiring blocks to break
+          if (ballPos.x >= PITCH_HALF_X && inGoalMouthZ && underCrossbar) {
             if (isPowerShotBall) {
               spawnWaferExplosion(stadium.rightGoalBlocks, ballPos, 5);
             }
             triggerGoal('player');
-          } else if (ballPos.x < -PITCH_HALF_X - 0.25 && inGoalMouthZ && underCrossbar) {
+          } else if (ballPos.x <= -PITCH_HALF_X && inGoalMouthZ && underCrossbar) {
             if (isPowerShotBall) {
               spawnWaferExplosion(stadium.leftGoalBlocks, ballPos, 5);
             }
             triggerGoal('ai');
-          } else if (Math.abs(ballPos.x) > PITCH_HALF_X + GOAL_DEPTH - 0.35 && inGoalMouthZ) {
-            ballVel.x = -ballVel.x * 0.4;
-            ballPos.x = Math.sign(ballPos.x) * (PITCH_HALF_X + GOAL_DEPTH - 0.4);
-          } else if (Math.abs(ballPos.x) > PITCH_HALF_X + 0.2 && !inGoalMouthZ) {
-            // Endline bounce back into pitch for fast arcade flow
-            const signX = Math.sign(ballPos.x);
-            ballPos.x = signX * (PITCH_HALF_X - 0.6);
-            ballVel.x = -signX * Math.max(4.5, Math.abs(ballVel.x) * 0.65);
+          } else {
+            // 2. Outer Post / Crossbar Frame Collision (never blocks open goal mouth)
+            if (Math.abs(ballPos.x) >= PITCH_HALF_X - 0.36 && Math.abs(ballPos.x) <= PITCH_HALF_X + 0.36) {
+              const nearPost =
+                Math.abs(Math.abs(ballPos.z) - GOAL_HALF_WIDTH) < 0.35 && ballPos.y <= GOAL_HEIGHT + 0.35;
+              const nearBar =
+                Math.abs(ballPos.z) <= GOAL_HALF_WIDTH + 0.35 && Math.abs(ballPos.y - GOAL_HEIGHT) < 0.32;
+              if (nearPost || nearBar) {
+                const targetBlocks = ballPos.x > 0 ? stadium.rightGoalBlocks : stadium.leftGoalBlocks;
+                if (isPowerShotBall) {
+                  spawnWaferExplosion(targetBlocks, ballPos, 5);
+                }
+                ballVel.x = -ballVel.x * 0.72;
+                ballPos.x = Math.sign(ballPos.x) * (PITCH_HALF_X - 0.52);
+              }
+            }
+
+            if (Math.abs(ballPos.x) > PITCH_HALF_X + GOAL_DEPTH - 0.35 && inGoalMouthZ) {
+              ballVel.x = -ballVel.x * 0.4;
+              ballPos.x = Math.sign(ballPos.x) * (PITCH_HALF_X + GOAL_DEPTH - 0.4);
+            } else if (Math.abs(ballPos.x) > PITCH_HALF_X + 0.25 && !inGoalMouthZ) {
+              // Endline bounce back into pitch for fast arcade flow
+              const signX = Math.sign(ballPos.x);
+              ballPos.x = signX * (PITCH_HALF_X - 0.6);
+              ballVel.x = -signX * Math.max(4.5, Math.abs(ballVel.x) * 0.65);
+            }
           }
         }
       }
@@ -1166,14 +1173,14 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
       for (let i = waferChunks.length - 1; i >= 0; i--) {
         const c = waferChunks[i];
         c.age += dt;
-        if (!c.flyingToHud && c.age > 0.72) {
+        if (!c.flyingToHud && c.age > 1.1) {
           c.flyingToHud = true;
         }
         if (c.flyingToHud) {
           _v1.set(camera.position.x + 12, camera.position.y + 8, camera.position.z - 6);
           c.mesh.position.lerp(_v1, 1 - Math.exp(-8 * dt));
           c.mesh.scale.multiplyScalar(Math.exp(-2.8 * dt));
-          if (c.age > 1.45) {
+          if (c.age > 1.85) {
             scene.remove(c.mesh);
             waferChunks.splice(i, 1);
             continue;

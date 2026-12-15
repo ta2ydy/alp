@@ -1,4 +1,4 @@
-export type ScreenId = 'hub' | 'squad' | 'store' | 'draft' | 'tournament' | 'match';
+export type ScreenId = 'hub' | 'squad' | 'store' | 'draft' | 'tournament' | 'ranking' | 'match';
 
 export type PositionCode = 'KL' | 'STP' | 'SLB' | 'SĞB' | 'MO' | 'MOO' | 'SLK' | 'SĞK' | 'SNT';
 
@@ -102,6 +102,26 @@ export interface MatchResult {
   draftChampion?: boolean;
 }
 
+export interface PlayerProfile {
+  playerName: string;
+  city: string;
+  schoolOrGroup: string;
+}
+
+export interface RankingEntry {
+  id: string;
+  playerName: string;
+  city: string;
+  schoolOrGroup: string;
+  teamGen: number;
+  highestGen: number;
+  tournamentCups: number;
+  wafers: number;
+  goldChocolate: number;
+  isSelf?: boolean;
+  isFriend?: boolean;
+}
+
 export interface SaveState {
   wafers: number;
   goldChocolate: number;
@@ -111,6 +131,8 @@ export interface SaveState {
   featuredPlayerId: string;
   tournament: TournamentState;
   draft: DraftState;
+  profile: PlayerProfile;
+  customRivals: RankingEntry[];
   matchesPlayed: number;
   matchesWon: number;
   goalsScored: number;
