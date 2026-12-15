@@ -42,7 +42,7 @@ export const DraftScreen: React.FC<DraftScreenProps> = ({
             <span>GEÇİCİ RÜYA KADRO · 2 MAÇLIK DRAFT MÜCADELESİ</span>
           </div>
           <h1 className="mt-1 font-display text-2xl font-black text-white sm:text-3xl">
-            Şeker Ligi Draft Modu
+            Çikolata Ligi Draft Modu
           </h1>
           <p className="mt-1 text-sm text-purple-100/80">
             11 pozisyon için 3 şeker yıldızı arasından seçim yap, Kimya ve GEN puanını zirveye taşı!

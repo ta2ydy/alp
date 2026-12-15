@@ -1802,7 +1802,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
           >
             <div className="inline-flex items-center gap-1.5 rounded-lg bg-black/30 px-2.5 py-0.5 text-[11px] font-black tracking-widest text-amber-200 uppercase">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span>{goalBanner.isPowerGoal ? 'SÜPER SERT ŞUT GOLÜ!' : 'ŞEKER LİGİ GOLÜ'}</span>
+              <span>{goalBanner.isPowerGoal ? 'SÜPER SERT ŞUT GOLÜ!' : 'ÇİKOLATA LİGİ GOLÜ'}</span>
             </div>
             <div className="mt-1 font-display text-3xl font-black tracking-wide text-white sm:text-4xl">
               GOL! {goalBanner.scorer}!

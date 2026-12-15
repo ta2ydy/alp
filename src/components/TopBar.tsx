@@ -62,10 +62,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 font-display text-lg font-black text-slate-950 shadow">
-            Ş
+            Ç
           </span>
           <span className="font-display text-lg font-black tracking-tight text-white sm:text-xl">
-            Şeker Ligi FC 3D
+            Çikolata Ligi 3D
           </span>
         </button>
 

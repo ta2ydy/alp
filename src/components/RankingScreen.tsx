@@ -92,7 +92,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
   const rivalrySummaryText = useMemo(() => {
     const groupLabel = saveState.profile.schoolOrGroup.trim() || 'Bağımsız Kulüp';
     return [
-      'ŞEKER LİGİ FC 3D - TÜRKİYE SIRALAMASI ÖZETİ',
+      'ÇİKOLATA LİGİ 3D - TÜRKİYE SIRALAMASI ÖZETİ',
       `Oyuncu: ${saveState.profile.playerName}`,
       `Şehir / Okul-Grup: ${saveState.profile.city} · ${groupLabel}`,
       `Takım GEN: ${teamGen} | En Yüksek Oyuncu GEN: ${highestGen}/136`,
@@ -214,7 +214,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
         <div>
           <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-amber-300">
             <Medal className="h-4 w-4" />
-            <span>ŞEHİR VE OKUL REKABETİ · ŞEKER LİGİ</span>
+            <span>ŞEHİR VE OKUL REKABETİ · ÇİKOLATA LİGİ</span>
           </div>
           <h1 className="mt-1 font-display text-2xl font-black text-white sm:text-3xl">
             Türkiye Sıralaması

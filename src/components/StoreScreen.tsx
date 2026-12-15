@@ -90,7 +90,7 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-black text-white sm:text-3xl">
-            Şeker Ligi Transfer Mağazası
+            Çikolata Ligi Transfer Mağazası
           </h1>
           <p className="mt-1 text-sm text-purple-100/80">
             Turnuva ve maçlardan kazandığın Yenilebilir Altın Çikolata ile süper yıldızları kadrona kat.
