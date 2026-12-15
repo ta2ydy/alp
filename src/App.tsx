@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AccountScreen } from './components/AccountScreen';
 import { DraftScreen } from './components/DraftScreen';
 import { HomeHubScreen } from './components/HomeHubScreen';
 import { MatchArena3D } from './components/MatchArena3D';
@@ -16,6 +17,7 @@ import {
   STORE_PLAYERS,
 } from './data/players';
 import {
+  AccountSummary,
   DraftOpponent,
   MatchConfig,
   MatchResult,
@@ -27,17 +29,31 @@ import {
   TournamentOpponent,
 } from './types/game';
 import { soundEngine } from './utils/audio';
-import { createInitialDraftState, loadSaveState, saveGameState } from './utils/storage';
+import {
+  createInitialDraftState,
+  getActiveAccountSummary,
+  loadSaveState,
+  loginWithPin,
+  logoutAccount,
+  registerAccount,
+  saveGameState,
+  updateAccountProfileRecord,
+} from './utils/storage';
 
 export default function App() {
-  const [saveState, setSaveState] = useState<SaveState>(() => loadSaveState());
+  const [activeAccount, setActiveAccount] = useState<AccountSummary | null>(() =>
+    getActiveAccountSummary()
+  );
+  const [saveState, setSaveState] = useState<SaveState>(() =>
+    loadSaveState(getActiveAccountSummary()?.id ?? null)
+  );
   const [currentScreen, setCurrentScreen] = useState<ScreenId>('hub');
   const [activeMatchConfig, setActiveMatchConfig] = useState<MatchConfig | null>(null);
 
   useEffect(() => {
     soundEngine.setMuted(saveState.muted);
-    saveGameState(saveState);
-  }, [saveState]);
+    saveGameState(saveState, activeAccount?.id ?? null);
+  }, [saveState, activeAccount]);
 
   const teamGen = useMemo(
     () => calculateTeamGen(saveState.ownedPlayers, saveState.starting11Ids),
@@ -302,11 +318,53 @@ export default function App() {
     setCurrentScreen(mode === 'tournament' ? 'tournament' : mode === 'draft' ? 'draft' : 'hub');
   };
 
-  const handleUpdateProfile = (profile: PlayerProfile) => {
+  const handleUpdateProfile = (
+    profile: PlayerProfile
+  ): { ok: true } | { ok: false; error: string } => {
+    if (activeAccount) {
+      const res = updateAccountProfileRecord(activeAccount.id, profile);
+      if (!res.ok) return res;
+      setActiveAccount(res.account);
+    }
     setSaveState((prev) => ({
       ...prev,
       profile,
     }));
+    return { ok: true };
+  };
+
+  const handleLogin = async (
+    playerName: string,
+    pin: string
+  ): Promise<{ ok: true } | { ok: false; error: string }> => {
+    saveGameState(saveState, activeAccount?.id ?? null);
+    const res = await loginWithPin(playerName, pin);
+    if (!res.ok) return res;
+    setActiveAccount(res.account);
+    setSaveState(res.saveState);
+    return { ok: true };
+  };
+
+  const handleRegister = async (params: {
+    playerName: string;
+    pin: string;
+    city: string;
+    schoolOrGroup?: string;
+    importGuestProgress?: boolean;
+  }): Promise<{ ok: true } | { ok: false; error: string }> => {
+    saveGameState(saveState, activeAccount?.id ?? null);
+    const res = await registerAccount(params);
+    if (!res.ok) return res;
+    setActiveAccount(res.account);
+    setSaveState(res.saveState);
+    return { ok: true };
+  };
+
+  const handleLogout = () => {
+    saveGameState(saveState, activeAccount?.id ?? null);
+    const guestState = logoutAccount();
+    setActiveAccount(null);
+    setSaveState(guestState);
   };
 
   const handleAddCustomRival = (entry: RankingEntry) => {
@@ -334,6 +392,8 @@ export default function App() {
           goldChocolate={saveState.goldChocolate}
           muted={saveState.muted}
           onToggleMute={handleToggleMute}
+          activePlayerName={activeAccount?.playerName || saveState.profile.playerName}
+          isLoggedIn={Boolean(activeAccount)}
         />
       )}
 
@@ -385,11 +445,26 @@ export default function App() {
 
       {currentScreen === 'ranking' && (
         <RankingScreen
+          activeAccount={activeAccount}
           saveState={saveState}
           teamGen={teamGen}
           onUpdateProfile={handleUpdateProfile}
           onAddCustomRival={handleAddCustomRival}
           onRemoveCustomRival={handleRemoveCustomRival}
+          onGoToAccount={() => setCurrentScreen('account')}
+        />
+      )}
+
+      {currentScreen === 'account' && (
+        <AccountScreen
+          activeAccount={activeAccount}
+          saveState={saveState}
+          teamGen={teamGen}
+          onLogin={handleLogin}
+          onRegister={handleRegister}
+          onLogout={handleLogout}
+          onUpdateProfile={handleUpdateProfile}
+          onGoToRanking={() => setCurrentScreen('ranking')}
         />
       )}
 

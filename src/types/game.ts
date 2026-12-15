@@ -1,4 +1,4 @@
-export type ScreenId = 'hub' | 'squad' | 'store' | 'draft' | 'tournament' | 'ranking' | 'match';
+export type ScreenId = 'hub' | 'squad' | 'store' | 'draft' | 'tournament' | 'ranking' | 'account' | 'match';
 
 export type PositionCode = 'KL' | 'STP' | 'SLB' | 'SĞB' | 'MO' | 'MOO' | 'SLK' | 'SĞK' | 'SNT';
 
@@ -119,6 +119,15 @@ export interface PlayerProfile {
   schoolOrGroup: string;
 }
 
+export interface AccountSummary {
+  id: string;
+  playerName: string;
+  city: string;
+  schoolOrGroup: string;
+  createdAt: number;
+  lastLoginAt: number;
+}
+
 export interface RankingEntry {
   id: string;
   playerName: string;
@@ -131,6 +140,7 @@ export interface RankingEntry {
   goldChocolate: number;
   isSelf?: boolean;
   isFriend?: boolean;
+  isDeviceAccount?: boolean;
 }
 
 export interface SaveState {

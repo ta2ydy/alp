@@ -1,7 +1,20 @@
 import React from 'react';
 import { ScreenId } from '../types/game';
 import { soundEngine } from '../utils/audio';
-import { Cookie, Crown, Home, Layers, Medal, Shield, ShoppingBag, Trophy, Volume2, VolumeX } from 'lucide-react';
+import {
+  Cookie,
+  Crown,
+  Home,
+  Layers,
+  Medal,
+  Shield,
+  ShoppingBag,
+  Trophy,
+  UserCheck,
+  UserCircle2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 
 interface TopBarProps {
   currentScreen: ScreenId;
@@ -11,6 +24,8 @@ interface TopBarProps {
   goldChocolate: number;
   muted: boolean;
   onToggleMute: () => void;
+  activePlayerName: string;
+  isLoggedIn: boolean;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -21,6 +36,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   goldChocolate,
   muted,
   onToggleMute,
+  activePlayerName,
+  isLoggedIn,
 }) => {
   const navItems: Array<{ id: ScreenId; label: string; icon: React.ReactNode }> = [
     { id: 'hub', label: 'Ana Merkez', icon: <Home className="h-4 w-4" /> },
@@ -29,11 +46,12 @@ export const TopBar: React.FC<TopBarProps> = ({
     { id: 'draft', label: 'Draft', icon: <Layers className="h-4 w-4" /> },
     { id: 'tournament', label: 'Turnuva', icon: <Trophy className="h-4 w-4" /> },
     { id: 'ranking', label: 'Türkiye Sıralaması', icon: <Medal className="h-4 w-4" /> },
+    { id: 'account', label: 'Hesabım', icon: <UserCircle2 className="h-4 w-4" /> },
   ];
 
   return (
     <header className="sticky top-0 z-20 border-b border-white/10 bg-[#180d29]/95 px-4 py-3 shadow-lg sm:px-6">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
         {/* Brand Wordmark */}
         <button
           type="button"
@@ -52,7 +70,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
 
         {/* Single-line Nav Tabs */}
-        <nav className="order-3 flex w-full items-center gap-1 overflow-x-auto rounded-xl bg-black/30 p-1 lg:order-2 lg:w-auto">
+        <nav className="order-3 flex w-full items-center gap-1 overflow-x-auto rounded-xl bg-black/30 p-1 xl:order-2 xl:w-auto">
           {navItems.map((item) => {
             const active = currentScreen === item.id;
             return (
@@ -63,7 +81,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   soundEngine.playUiClick();
                   onNavigate(item.id);
                 }}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors lg:flex-initial ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors xl:flex-initial ${
                   active
                     ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow'
                     : 'text-purple-100/80 hover:bg-white/10 hover:text-white'
@@ -76,14 +94,38 @@ export const TopBar: React.FC<TopBarProps> = ({
           })}
         </nav>
 
-        {/* Persistent Resource & Rating Strip + Mute */}
-        <div className="order-2 flex items-center gap-2.5 shrink-0 md:order-3">
+        {/* Active Player Badge + Resource Strip + Mute */}
+        <div className="order-2 flex items-center gap-2 shrink-0 xl:order-3">
+          {/* Active Player Account Badge */}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiClick();
+              onNavigate('account');
+            }}
+            title={isLoggedIn ? `Aktif Hesap: ${activePlayerName}` : 'Hesaba Giriş Yap veya Oluştur'}
+            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition ${
+              isLoggedIn
+                ? 'border-emerald-400/50 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-900/60'
+                : 'border-white/20 bg-white/10 text-purple-100 hover:bg-white/15'
+            }`}
+          >
+            {isLoggedIn ? (
+              <UserCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+            ) : (
+              <UserCircle2 className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+            )}
+            <span className="max-w-[95px] truncate sm:max-w-[125px]">
+              {isLoggedIn ? activePlayerName : 'Misafir'}
+            </span>
+          </button>
+
           {/* Team Rating */}
           <div
             className="flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-950/60 px-2.5 py-1.5"
             title="Takım GEN Ortalaması"
           >
-            <span className="text-[10px] font-bold tracking-wide text-rose-200 whitespace-nowrap">
+            <span className="hidden text-[10px] font-bold tracking-wide text-rose-200 sm:inline whitespace-nowrap">
               TAKIM GEN
             </span>
             <span className="font-mono-num text-sm font-black text-white">{teamGen}</span>

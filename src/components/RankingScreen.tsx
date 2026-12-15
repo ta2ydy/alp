@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { TURKISH_CITIES, TURKIYE_RIVALS } from '../data/ranking';
-import { PlayerProfile, RankingEntry, SaveState } from '../types/game';
+import { AccountSummary, PlayerProfile, RankingEntry, SaveState } from '../types/game';
 import { soundEngine } from '../utils/audio';
+import { getDeviceAccountRankings } from '../utils/storage';
 import {
   Check,
   Copy,
@@ -13,31 +14,43 @@ import {
   Save,
   Trash2,
   Trophy,
+  UserCheck,
   Users,
 } from 'lucide-react';
 
 interface RankingScreenProps {
+  activeAccount: AccountSummary | null;
   saveState: SaveState;
   teamGen: number;
-  onUpdateProfile: (profile: PlayerProfile) => void;
+  onUpdateProfile: (profile: PlayerProfile) => { ok: true } | { ok: false; error: string };
   onAddCustomRival: (entry: RankingEntry) => void;
   onRemoveCustomRival: (id: string) => void;
+  onGoToAccount: () => void;
 }
 
 type SortKey = 'teamGen' | 'highestGen' | 'tournamentCups' | 'resources';
 type ScopeFilter = 'all' | 'city' | 'group';
 
 export const RankingScreen: React.FC<RankingScreenProps> = ({
+  activeAccount,
   saveState,
   teamGen,
   onUpdateProfile,
   onAddCustomRival,
   onRemoveCustomRival,
+  onGoToAccount,
 }) => {
   const [nameInput, setNameInput] = useState(saveState.profile.playerName);
   const [cityInput, setCityInput] = useState(saveState.profile.city);
   const [groupInput, setGroupInput] = useState(saveState.profile.schoolOrGroup);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [profileError, setProfileError] = useState('');
+
+  useEffect(() => {
+    setNameInput(saveState.profile.playerName);
+    setCityInput(saveState.profile.city);
+    setGroupInput(saveState.profile.schoolOrGroup);
+  }, [saveState.profile]);
 
   const [sortBy, setSortBy] = useState<SortKey>('teamGen');
   const [scope, setScope] = useState<ScopeFilter>('all');
@@ -88,9 +101,15 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
     ].join('\n');
   }, [saveState, teamGen, highestGen]);
 
+  const deviceAccountRows = useMemo(
+    () => getDeviceAccountRankings(activeAccount?.id ?? null),
+    [activeAccount?.id, saveState.profile]
+  );
+
   const sortedRows = useMemo(() => {
     const combined: RankingEntry[] = [
       selfEntry,
+      ...deviceAccountRows,
       ...saveState.customRivals,
       ...TURKIYE_RIVALS,
     ];
@@ -125,7 +144,7 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
       }
       return b.wafers - a.wafers;
     });
-  }, [selfEntry, saveState.customRivals, saveState.profile, scope, sortBy]);
+  }, [selfEntry, deviceAccountRows, saveState.customRivals, saveState.profile, scope, sortBy]);
 
   const selfRank = useMemo(() => {
     const idx = sortedRows.findIndex((r) => r.isSelf);
@@ -134,12 +153,17 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    soundEngine.playUpgrade();
-    onUpdateProfile({
+    setProfileError('');
+    const res = onUpdateProfile({
       playerName: nameInput.trim() || 'Tatlı Kaptan',
       city: cityInput,
       schoolOrGroup: groupInput.trim() || 'Şeker Tayfa',
     });
+    if (!res.ok) {
+      setProfileError(res.error);
+      return;
+    }
+    soundEngine.playUpgrade();
     setProfileSaved(true);
     window.setTimeout(() => setProfileSaved(false), 2200);
   };
@@ -212,9 +236,30 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
         {/* Left Column: Profile Form + Shareable Rivalry Summary + Add Friend */}
         <div className="space-y-6 lg:col-span-4">
           <form onSubmit={handleSaveProfile} className="fc-card rounded-3xl p-5">
-            <h2 className="font-display text-lg font-black text-white">Oyuncu Kimliği</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-black text-white">Oyuncu Kimliği</h2>
+              {activeAccount ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-300">
+                  <UserCheck className="h-3 w-3" />
+                  <span>Hesap Senkron</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    onGoToAccount();
+                  }}
+                  className="rounded-lg border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 text-[10px] font-black text-amber-200 hover:bg-amber-400/25"
+                >
+                  Hesap Aç / Giriş Yap
+                </button>
+              )}
+            </div>
             <p className="mt-0.5 text-xs text-purple-200/75">
-              Bilgilerin tarayıcıda güvenle saklanır.
+              {activeAccount
+                ? `${activeAccount.playerName} hesabındaki kadro, kupa ve kaynaklar burada otomatik senkronize edilir.`
+                : 'Misafir modundasın. Hesabım sekmesinden PIN ile kalıcı hesap açabilirsin.'}
             </p>
 
             <div className="mt-4 space-y-3">
@@ -266,6 +311,12 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                 />
               </div>
             </div>
+
+            {profileError && (
+              <div className="mt-3 rounded-xl border border-rose-400/40 bg-rose-500/20 px-3 py-2 text-xs font-bold text-rose-200">
+                {profileError}
+              </div>
+            )}
 
             <button
               type="submit"
@@ -552,6 +603,9 @@ export const RankingScreen: React.FC<RankingScreenProps> = ({
                           </span>
                           {row.isSelf && (
                             <span className="text-[10px] font-black text-amber-300">· SEN</span>
+                          )}
+                          {row.isDeviceAccount && (
+                            <span className="text-[10px] font-black text-emerald-300">· Bu Cihaz</span>
                           )}
                           {row.isFriend && (
                             <button
