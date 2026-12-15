@@ -90,6 +90,16 @@ export interface MatchConfig {
   opponentPlayerNames: string[];
 }
 
+export interface MatchStarAward {
+  name: string;
+  gen: number;
+  team: 'player' | 'ai';
+  teamName: string;
+  contribution: string;
+  dessertTheme?: string;
+  rarity?: PlayerRarity;
+}
+
 export interface MatchResult {
   playerScore: number;
   opponentScore: number;
@@ -100,6 +110,7 @@ export interface MatchResult {
   mode: 'quick' | 'tournament' | 'draft';
   tournamentChampion: boolean;
   draftChampion?: boolean;
+  starPlayer?: MatchStarAward;
 }
 
 export interface PlayerProfile {

@@ -24,9 +24,9 @@ import {
   createWaferBlockTexture,
 } from '../three/textures';
 import { DRAFT_OPPONENTS } from '../data/players';
-import { MatchConfig, MatchResult, PlayerCardData } from '../types/game';
+import { MatchConfig, MatchResult, MatchStarAward, PlayerCardData, PlayerRarity } from '../types/game';
 import { soundEngine } from '../utils/audio';
-import { Trophy, Volume2, VolumeX, ArrowLeft, Sparkles, Flame, Cookie, ShieldAlert } from 'lucide-react';
+import { Trophy, Volume2, VolumeX, ArrowLeft, Sparkles, Flame, Cookie, ShieldAlert, Crown, Star } from 'lucide-react';
 
 interface MatchArena3DProps {
   matchConfig: MatchConfig;
@@ -44,6 +44,8 @@ interface SimActor {
   gen: number;
   team: 'player' | 'ai';
   role: 'GK' | 'DEF' | 'MID' | 'FWD';
+  dessertTheme?: string;
+  rarity?: PlayerRarity;
   homePos: THREE.Vector3;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
@@ -54,6 +56,12 @@ interface SimActor {
   speedMult: number;
   shootPower: number;
   tackleCooldown: number;
+  goals: number;
+  assists: number;
+  shots: number;
+  passes: number;
+  tackles: number;
+  saves: number;
 }
 
 interface CandyRainItem {
@@ -114,7 +122,22 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
   const [timeLeft, setTimeLeft] = useState(90);
   const [waferCountLive, setWaferCountLive] = useState(0);
   const [chocolateBuffSec, setChocolateBuffSec] = useState(0);
-  const [goalBanner, setGoalBanner] = useState<{ team: 'player' | 'ai'; scorer: string } | null>(null);
+  const [goalBanner, setGoalBanner] = useState<{
+    team: 'player' | 'ai';
+    scorer: string;
+    scorerGen: number;
+    playerScore: number;
+    aiScore: number;
+    isPowerGoal: boolean;
+  } | null>(null);
+  const [fullTimeUi, setFullTimeUi] = useState<{
+    won: boolean;
+    draw: boolean;
+    playerScore: number;
+    opponentScore: number;
+    starPlayer: MatchStarAward;
+    showStarCard: boolean;
+  } | null>(null);
   const [badgePos, setBadgePos] = useState<{ x: number; y: number; name: string; gen: number; visible: boolean }>({
     x: 0,
     y: 0,
@@ -133,6 +156,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
   const joyRef = useRef<{ active: boolean; dx: number; dy: number }>({ active: false, dx: 0, dy: 0 });
   const pressHeldRef = useRef(false);
   const pressTapTimerRef = useRef(0);
+  const skipFullTimeRef = useRef(false);
   const actionQueueRef = useRef<{ pass: boolean; shoot: boolean; power: boolean }>({
     pass: false,
     shoot: false,
@@ -385,6 +409,8 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         gen: p.gen,
         team: 'player',
         role: slot.role,
+        dessertTheme: p.dessertTheme,
+        rarity: p.rarity,
         homePos: new THREE.Vector3(slot.x, 0, slot.z),
         pos: new THREE.Vector3(slot.x, 0, slot.z),
         vel: new THREE.Vector3(),
@@ -395,6 +421,12 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         speedMult: genBonus,
         shootPower: 1 + (p.shootStat - 100) * 0.008,
         tackleCooldown: 0,
+        goals: 0,
+        assists: 0,
+        shots: 0,
+        passes: 0,
+        tackles: 0,
+        saves: 0,
       });
     });
 
@@ -443,6 +475,12 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         speedMult: aiScale,
         shootPower: aiScale,
         tackleCooldown: 0,
+        goals: 0,
+        assists: 0,
+        shots: 0,
+        passes: 0,
+        tackles: 0,
+        saves: 0,
       });
     });
 
@@ -450,12 +488,22 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
     const ballPos = new THREE.Vector3(0, 0.46, 0);
     const ballVel = new THREE.Vector3(0, 0, 0);
     let lastTouchActor: SimActor | null = null;
+    let previousTouchActor: SimActor | null = null;
     let lastPlayerTouch: SimActor | null = actors[4];
     let activePlayerIdx = 4; // Forward starts near kickoff
     let isPowerShotBall = false;
     let chocolateBuffTimer = 0;
     let powerShotZoomTimer = 0;
     let goalFreezeTimer = 0;
+    let celebratingScorerIdx = 4;
+    let fullTimePhase: 'none' | 'celebrating' | 'summary' = 'none';
+    let fullTimeTimer = 0;
+    let fullTimeElapsed = 0;
+    let fullTimeRainAcc = 0;
+    let starSpotlightShown = false;
+    let starActorIdx = 4;
+    let fullTimeCelebTeam: 'player' | 'ai' = 'player';
+    let pendingFullTimeResult: MatchResult | null = null;
     let matchTimer = 90;
     let pScore = 0;
     let aScore = 0;
@@ -472,6 +520,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
     let lastReportedPressStamina = 100;
     let lastReportedPressActive = false;
     let lastReportedPressLocked = false;
+    skipFullTimeRef.current = false;
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -540,20 +589,28 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
       }
     };
 
-    const spawnCandyRain = () => {
-      for (let i = 0; i < 42; i++) {
+    const spawnCandyRain = (count = 54, center?: THREE.Vector3) => {
+      for (let i = 0; i < count; i++) {
         const geo = candyRainGeos[i % candyRainGeos.length];
         const mat = candyRainMats[i % candyRainMats.length];
         const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(
-          (Math.random() - 0.5) * 44,
-          12 + Math.random() * 14,
-          (Math.random() - 0.5) * 28
-        );
+        if (center && i < Math.floor(count * 0.45)) {
+          mesh.position.set(
+            center.x + (Math.random() - 0.5) * 14,
+            7 + Math.random() * 10,
+            center.z + (Math.random() - 0.5) * 12
+          );
+        } else {
+          mesh.position.set(
+            (Math.random() - 0.5) * 44,
+            12 + Math.random() * 14,
+            (Math.random() - 0.5) * 28
+          );
+        }
         scene.add(mesh);
         candyRainItems.push({
           mesh,
-          velY: -(3.5 + Math.random() * 4.5),
+          velY: -(3.2 + Math.random() * 4.2),
           rotVel: new THREE.Vector3(Math.random() * 5, Math.random() * 5, Math.random() * 5),
           age: 0,
         });
@@ -572,33 +629,113 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         a.facingAngle = a.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
         a.rig.bodyPivot.rotation.set(0, 0, 0);
         a.rig.bodyPivot.position.y = 0.95;
+        a.rig.headGroup.rotation.set(0, 0, 0);
       });
       activePlayerIdx = 4;
     };
 
+    const computeMatchStar = (): { actor: SimActor; award: MatchStarAward } => {
+      const winnerTeam: 'player' | 'ai' = pScore >= aScore ? 'player' : 'ai';
+      const candidates = actors.filter((a) => a.team === winnerTeam);
+      let bestActor = candidates[candidates.length - 1] || actors[4];
+      let bestScore = -1;
+
+      candidates.forEach((a) => {
+        const rating =
+          a.goals * 12 +
+          a.assists * 7 +
+          a.saves * 6 +
+          a.tackles * 4.5 +
+          a.shots * 2 +
+          a.passes * 1.4 +
+          a.gen * 0.06;
+        if (rating > bestScore) {
+          bestScore = rating;
+          bestActor = a;
+        }
+      });
+
+      let contribution = 'Yüksek Tempo · Takım Lideri';
+      if (bestActor.goals > 0 && bestActor.assists > 0) {
+        contribution = `${bestActor.goals} Gol · ${bestActor.assists} Asist`;
+      } else if (bestActor.goals > 0) {
+        contribution =
+          bestActor.shots > bestActor.goals
+            ? `${bestActor.goals} Gol · ${bestActor.shots} Şut`
+            : `${bestActor.goals} Muhteşem Gol`;
+      } else if (bestActor.assists > 0) {
+        contribution = `${bestActor.assists} Asist · ${bestActor.passes} Pas`;
+      } else if (bestActor.role === 'GK' && bestActor.saves > 0) {
+        contribution = `${bestActor.saves} Kritik Kurtarış`;
+      } else if (bestActor.tackles > 0) {
+        contribution = `${bestActor.tackles} Top Kapma · ${bestActor.passes} Pas`;
+      } else if (bestActor.passes > 0) {
+        contribution = `${bestActor.passes} İsabetli Pas`;
+      }
+
+      return {
+        actor: bestActor,
+        award: {
+          name: bestActor.name,
+          gen: bestActor.gen,
+          team: bestActor.team,
+          teamName: bestActor.team === 'player' ? 'TATLI İMPARATORLUK' : matchConfig.opponentName,
+          contribution,
+          dessertTheme: bestActor.dessertTheme,
+          rarity: bestActor.rarity,
+        },
+      };
+    };
+
     const triggerGoal = (scoringTeam: 'player' | 'ai') => {
-      goalFreezeTimer = 2.9;
+      goalFreezeTimer = 4.0;
       cheerBoost = 1.0;
       soundEngine.playGoalFanfare();
       soundEngine.playWhistle(false);
-      spawnCandyRain();
 
+      let scorerActor: SimActor;
       if (scoringTeam === 'player') {
         pScore += 1;
         setPlayerScore(pScore);
-        const scorerName = lastPlayerTouch?.name || actors[activePlayerIdx].name;
-        setGoalBanner({ team: 'player', scorer: scorerName });
+        scorerActor = lastPlayerTouch || actors[activePlayerIdx];
       } else {
         aScore += 1;
         setAiScore(aScore);
-        const scorerName = lastTouchActor?.team === 'ai' ? lastTouchActor.name : matchConfig.opponentPlayerNames[4];
-        setGoalBanner({ team: 'ai', scorer: scorerName });
+        scorerActor = lastTouchActor?.team === 'ai' ? lastTouchActor : actors[9];
       }
 
+      scorerActor.goals += 1;
+      if (
+        previousTouchActor &&
+        previousTouchActor.team === scoringTeam &&
+        previousTouchActor !== scorerActor
+      ) {
+        previousTouchActor.assists += 1;
+      }
+
+      celebratingScorerIdx = actors.indexOf(scorerActor);
+      spawnCandyRain(56, scorerActor.pos);
+
+      setGoalBanner({
+        team: scoringTeam,
+        scorer: scorerActor.name,
+        scorerGen: scorerActor.gen,
+        playerScore: pScore,
+        aiScore: aScore,
+        isPowerGoal: isPowerShotBall,
+      });
+
       actors.forEach((a) => {
-        if (a.team === scoringTeam) {
+        a.vel.set(0, 0, 0);
+        a.stateTimer = 0;
+        if (a === scorerActor) {
           a.animState = 'celebrate';
-          a.stateTimer = 0;
+        } else if (a.team === scoringTeam) {
+          a.animState = 'celebrate_mate';
+        } else if (a.role === 'GK') {
+          a.animState = 'gk_despair';
+        } else {
+          a.animState = 'slump';
         }
       });
     };
@@ -608,10 +745,21 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
       const len = Math.hypot(dirX, dirZ) || 1;
       ballVel.set((dirX / len) * speed * buffMult, liftY, (dirZ / len) * speed * buffMult);
       isPowerShotBall = powerShot;
+      if (lastTouchActor && lastTouchActor !== actor) {
+        previousTouchActor = lastTouchActor;
+      }
       lastTouchActor = actor;
       if (actor.team === 'player') lastPlayerTouch = actor;
       actor.animState = 'kick';
       actor.stateTimer = 0;
+
+      if (actor.role === 'GK') {
+        actor.saves += 1;
+      } else if (speed < 19) {
+        actor.passes += 1;
+      } else {
+        actor.shots += 1;
+      }
 
       if (powerShot) {
         powerShotZoomTimer = 0.75;
@@ -685,8 +833,89 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         if (powerShotZoomTimer > 0) powerShotZoomTimer = Math.max(0, powerShotZoomTimer - dt);
         if (cheerBoost > 0) cheerBoost = Math.max(0, cheerBoost - dt * 0.38);
 
-        if (goalFreezeTimer > 0) {
+        if (fullTimePhase === 'celebrating') {
+          fullTimeElapsed += dt;
+          fullTimeTimer -= dt;
+          fullTimeRainAcc += dt;
+          cheerBoost = 0.9;
+
+          if (fullTimeRainAcc >= 2.2) {
+            fullTimeRainAcc = 0;
+            spawnCandyRain(34, actors[starActorIdx].pos);
+          }
+
+          if (!starSpotlightShown && fullTimeElapsed >= 5.2) {
+            starSpotlightShown = true;
+            soundEngine.playStarSpotlight();
+            spawnCandyRain(36, actors[starActorIdx].pos);
+            setFullTimeUi((prev) => (prev ? { ...prev, showStarCard: true } : prev));
+          }
+
+          // Gather celebrating team around center pitch & keep conceding squad slumped
+          const huddleRadius = 4.2;
+          let mateSlot = 0;
+          for (let i = 0; i < actors.length; i++) {
+            const a = actors[i];
+            a.stateTimer += dt;
+            if (a.team === fullTimeCelebTeam) {
+              let targetX = 0;
+              let targetZ = 0;
+              if (i === starActorIdx) {
+                targetX = 0;
+                targetZ = 1.6;
+                a.animState = 'celebrate';
+              } else {
+                const angle = ((mateSlot / 4) * Math.PI * 1.3) - Math.PI * 0.65;
+                targetX = Math.sin(angle) * huddleRadius;
+                targetZ = -Math.cos(angle) * huddleRadius * 0.65 - 0.6;
+                mateSlot += 1;
+                a.animState = 'celebrate_mate';
+              }
+              a.pos.x = THREE.MathUtils.lerp(a.pos.x, targetX, 1 - Math.exp(-3.2 * dt));
+              a.pos.z = THREE.MathUtils.lerp(a.pos.z, targetZ, 1 - Math.exp(-3.2 * dt));
+              const lookAngle = Math.atan2(camera.position.x - a.pos.x, camera.position.z - a.pos.z);
+              let diff = lookAngle - a.facingAngle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              a.facingAngle += diff * (1 - Math.exp(-6 * dt));
+            } else {
+              a.animState = a.role === 'GK' ? 'gk_despair' : 'slump';
+            }
+          }
+
+          if ((fullTimeTimer <= 0 || skipFullTimeRef.current) && pendingFullTimeResult) {
+            fullTimePhase = 'summary';
+            matchOver = true;
+            setFullTimeUi(null);
+            setMatchEndedResult(pendingFullTimeResult);
+          }
+        } else if (goalFreezeTimer > 0) {
           goalFreezeTimer -= dt;
+          const scorer = actors[celebratingScorerIdx];
+          for (let i = 0; i < actors.length; i++) {
+            const a = actors[i];
+            a.stateTimer += dt;
+            if (a === scorer) {
+              // Scorer turns gently toward camera and glides slightly toward center
+              if (a.stateTimer < 0.8) {
+                a.pos.x = THREE.MathUtils.lerp(a.pos.x, THREE.MathUtils.clamp(a.pos.x, -16, 16), 1 - Math.exp(-2.5 * dt));
+              }
+              const camYaw = Math.atan2(camera.position.x - a.pos.x, camera.position.z - a.pos.z);
+              let diff = camYaw - a.facingAngle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              a.facingAngle += diff * (1 - Math.exp(-7 * dt));
+            } else if (a.team === scorer.team) {
+              const d = a.pos.distanceTo(scorer.pos);
+              if (d > 2.6 && d < 18 && a.stateTimer < 1.2) {
+                const dx = scorer.pos.x - a.pos.x;
+                const dz = scorer.pos.z - a.pos.z;
+                a.pos.x += (dx / d) * 4.5 * dt;
+                a.pos.z += (dz / d) * 4.5 * dt;
+                a.facingAngle = Math.atan2(dx, dz);
+              }
+            }
+          }
           if (goalFreezeTimer <= 0) {
             setGoalBanner(null);
             resetPositionsForKickoff();
@@ -701,10 +930,17 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             setTimeLeft(sec);
           }
           if (matchTimer <= 0) {
-            matchOver = true;
+            fullTimePhase = 'celebrating';
+            fullTimeTimer = 9.0;
+            fullTimeElapsed = 0;
+            fullTimeRainAcc = 0;
+            starSpotlightShown = false;
+            setGoalBanner(null);
             soundEngine.playWhistle(true);
             const won = pScore > aScore;
             const draw = pScore === aScore;
+            soundEngine.playFullTimeFanfare(pScore >= aScore);
+
             const baseWafers = won ? 80 : draw ? 50 : 30;
             const goalBonus = pScore * 15;
             const totalWafers = baseWafers + goalBonus + wafersBrokenTotal;
@@ -733,7 +969,11 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
               }
             }
 
-            const result: MatchResult = {
+            const { actor: starActor, award: starAward } = computeMatchStar();
+            starActorIdx = actors.indexOf(starActor);
+            fullTimeCelebTeam = pScore >= aScore ? 'player' : 'ai';
+
+            pendingFullTimeResult = {
               playerScore: pScore,
               opponentScore: aScore,
               won,
@@ -743,9 +983,31 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
               mode: matchConfig.mode,
               tournamentChampion,
               draftChampion,
+              starPlayer: starAward,
             };
-            setMatchEndedResult(result);
-          }
+
+            actors.forEach((a) => {
+              a.vel.set(0, 0, 0);
+              a.stateTimer = 0;
+              if (a.team === fullTimeCelebTeam) {
+                a.animState = a === starActor ? 'celebrate' : 'celebrate_mate';
+              } else {
+                a.animState = a.role === 'GK' ? 'gk_despair' : 'slump';
+              }
+            });
+            ballPos.set(0, 0.46, 0);
+            ballVel.set(0, 0, 0);
+            spawnCandyRain(70, new THREE.Vector3(0, 0, 0));
+
+            setFullTimeUi({
+              won,
+              draw,
+              playerScore: pScore,
+              opponentScore: aScore,
+              starPlayer: starAward,
+              showStarCard: false,
+            });
+          } else {
 
           // Active player input vector
           let inX = 0;
@@ -921,6 +1183,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
               actor.pos.addScaledVector(actor.vel, dt);
               actor.vel.multiplyScalar(Math.exp(-3.5 * dt));
               if (actor.pos.distanceTo(ballPos) < 1.35) {
+                actor.tackles += 1;
                 kickBallFromActor(actor, 1, (Math.random() - 0.5) * 0.5, 13, 1.4, false);
               }
             } else {
@@ -968,6 +1231,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
                     actor.animState = 'tackle';
                     actor.stateTimer = 0;
                     actor.tackleCooldown = 1.25;
+                    actor.tackles += 1;
                     actor.vel.set((dx / dist) * 14.5, 0, (dz / dist) * 14.5);
                     kickBallFromActor(actor, 1, (Math.random() - 0.5) * 0.45, 13.5, 1.3, false);
                   }
@@ -1142,6 +1406,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             }
           }
         }
+        }
       }
 
       // Sync actor meshes & animations
@@ -1149,9 +1414,15 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         const a = actors[i];
         a.rig.root.position.copy(a.pos);
         a.rig.root.rotation.y = a.facingAngle;
-        a.rig.activeRing.visible = i === activePlayerIdx;
+        const showGoalStarRing = goalFreezeTimer > 0 && i === celebratingScorerIdx;
+        const showFullTimeStarRing = fullTimePhase === 'celebrating' && starSpotlightShown && i === starActorIdx;
+        a.rig.activeRing.visible =
+          (fullTimePhase === 'none' && goalFreezeTimer <= 0 && i === activePlayerIdx) ||
+          showGoalStarRing ||
+          showFullTimeStarRing;
         a.rig.passRing.visible = false;
-        const isPressRingVisible = i === activePressTeammateIdx && !matchOver && goalFreezeTimer <= 0;
+        const isPressRingVisible =
+          i === activePressTeammateIdx && !matchOver && goalFreezeTimer <= 0 && fullTimePhase === 'none';
         a.rig.pressRing.visible = isPressRingVisible;
         if (isPressRingVisible) {
           const pulseScale = 1 + Math.sin(elapsedTotal * 14) * 0.14;
@@ -1239,36 +1510,88 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
       // Stadium update (flowing chocolate rivers & jumping gummy bears)
       stadium.update(dt, elapsedTotal, cheerBoost);
 
-      // Smooth 3D Broadcast Camera (damped tracking + zoom on Power Shots/Goals)
-      const camDamp = 1 - Math.exp(-5.5 * dt);
-      const targetFov = powerShotZoomTimer > 0 || goalFreezeTimer > 0 ? 37 : 44;
+      // Smooth 3D Broadcast Camera (damped tracking, scorer celebration focus, & full-time gentle orbit)
+      const camDamp = 1 - Math.exp(-5.0 * dt);
+      let targetFov = 44;
+
+      if (fullTimePhase === 'celebrating') {
+        const starActor = actors[starActorIdx];
+        if (starSpotlightShown) {
+          targetFov = 34;
+          const orbitAngle = (fullTimeElapsed - 5.2) * 0.52;
+          _camTarget.set(
+            starActor.pos.x + Math.sin(orbitAngle) * 7.8,
+            4.6,
+            starActor.pos.z + Math.cos(orbitAngle) * 7.8
+          );
+          _lookTarget.set(starActor.pos.x, 1.35, starActor.pos.z);
+        } else {
+          targetFov = 40;
+          const orbitAngle = -0.35 + fullTimeElapsed * 0.42;
+          _camTarget.set(
+            Math.sin(orbitAngle) * 14.5,
+            8.2,
+            Math.cos(orbitAngle) * 14.5
+          );
+          _lookTarget.set(0, 1.15, 0);
+        }
+        camera.position.lerp(_camTarget, 1 - Math.exp(-3.4 * dt));
+        camera.lookAt(_lookTarget);
+      } else if (goalFreezeTimer > 0) {
+        targetFov = 36;
+        const scorer = actors[celebratingScorerIdx];
+        const celebAngle = Math.sin((4.0 - goalFreezeTimer) * 0.85) * 3.2;
+        _camTarget.set(
+          THREE.MathUtils.clamp(scorer.pos.x * 0.82 + celebAngle, -15, 15),
+          9.8,
+          THREE.MathUtils.clamp(scorer.pos.z * 0.65 + 14.5, 9, 22)
+        );
+        camera.position.lerp(_camTarget, 1 - Math.exp(-4.2 * dt));
+        _lookTarget.set(scorer.pos.x, 1.3, scorer.pos.z);
+        camera.lookAt(_lookTarget);
+      } else {
+        targetFov = powerShotZoomTimer > 0 ? 37 : 44;
+        _camTarget.set(
+          THREE.MathUtils.clamp(ballPos.x * 0.62, -14, 14),
+          powerShotZoomTimer > 0 ? 14.5 : 16.8,
+          24.2 + THREE.MathUtils.clamp(ballPos.z * 0.3, -4, 4)
+        );
+        camera.position.lerp(_camTarget, camDamp);
+        _lookTarget.set(ballPos.x * 0.65, 0.8, ballPos.z * 0.35);
+        camera.lookAt(_lookTarget);
+      }
+
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-6 * dt));
         camera.updateProjectionMatrix();
       }
-      _camTarget.set(
-        THREE.MathUtils.clamp(ballPos.x * 0.62, -14, 14),
-        powerShotZoomTimer > 0 ? 14.5 : 16.8,
-        24.2 + THREE.MathUtils.clamp(ballPos.z * 0.3, -4, 4)
-      );
-      camera.position.lerp(_camTarget, camDamp);
-      _lookTarget.set(ballPos.x * 0.65, 0.8, ballPos.z * 0.35);
-      camera.lookAt(_lookTarget);
 
-      // Project active player's 3D head position to screen for floating Turkish Name + GEN tag
-      const activeActorNow = actors[activePlayerIdx];
-      _proj.set(activeActorNow.pos.x, activeActorNow.pos.y + 2.55, activeActorNow.pos.z);
+      // Project active player's (or celebrating star's) 3D head position to screen for floating Turkish Name + GEN tag
+      const tagActor =
+        fullTimePhase === 'celebrating'
+          ? actors[starActorIdx]
+          : goalFreezeTimer > 0
+            ? actors[celebratingScorerIdx]
+            : actors[activePlayerIdx];
+      _proj.set(tagActor.pos.x, tagActor.pos.y + 2.55, tagActor.pos.z);
       _proj.project(camera);
       const cw = container.clientWidth || window.innerWidth;
       const ch = container.clientHeight || window.innerHeight;
       const sx = (_proj.x * 0.5 + 0.5) * cw;
       const sy = (-_proj.y * 0.5 + 0.5) * ch;
-      const visible = _proj.z < 1 && sx > 30 && sx < cw - 30 && sy > 30 && sy < ch - 30;
+      const visible =
+        fullTimePhase !== 'summary' &&
+        !matchOver &&
+        _proj.z < 1 &&
+        sx > 30 &&
+        sx < cw - 30 &&
+        sy > 30 &&
+        sy < ch - 30;
       setBadgePos({
         x: Math.round(sx),
         y: Math.round(sy),
-        name: activeActorNow.name,
-        gen: activeActorNow.gen,
+        name: tagActor.name,
+        gen: tagActor.gen,
         visible,
       });
 
@@ -1467,26 +1790,108 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         </div>
       </div>
 
-      {/* Goal Celebration Banner */}
+      {/* Goal Celebration Banner (3-5 seconds) */}
       {goalBanner && (
         <div className="pointer-events-none fixed inset-x-0 top-24 z-30 flex justify-center px-4">
           <div
-            className={`rounded-2xl border-2 px-8 py-4 text-center shadow-2xl ${
+            className={`w-full max-w-md rounded-2xl border-2 px-7 py-4 text-center shadow-2xl ${
               goalBanner.team === 'player'
                 ? 'border-amber-300 bg-gradient-to-r from-rose-600 via-amber-500 to-rose-600'
-                : 'border-sky-300 bg-gradient-to-r from-slate-800 via-sky-700 to-slate-800'
+                : 'border-sky-300 bg-gradient-to-r from-slate-900 via-sky-700 to-slate-900'
             }`}
           >
-            <div className="font-display text-3xl font-black tracking-wider text-white sm:text-5xl">GOOOOL!</div>
-            <div className="mt-1 text-sm font-bold text-amber-100">
-              Golü Atan: {goalBanner.scorer}
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-black/30 px-2.5 py-0.5 text-[11px] font-black tracking-widest text-amber-200 uppercase">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              <span>{goalBanner.isPowerGoal ? 'SÜPER SERT ŞUT GOLÜ!' : 'ŞEKER LİGİ GOLÜ'}</span>
+            </div>
+            <div className="mt-1 font-display text-3xl font-black tracking-wide text-white sm:text-4xl">
+              GOL! {goalBanner.scorer}!
+            </div>
+            <div className="mt-2 flex items-center justify-center gap-3 text-xs font-extrabold text-amber-100">
+              <span className="rounded-lg bg-black/35 px-2.5 py-1 font-mono-num">
+                {goalBanner.scorerGen} GEN
+              </span>
+              <span className="rounded-lg bg-black/35 px-3 py-1 font-mono-num text-sm text-white">
+                TATLI İMP. {goalBanner.playerScore} - {goalBanner.aiScore} {matchConfig.opponentName}
+              </span>
             </div>
           </div>
         </div>
       )}
 
+      {/* Full-Time 3D Pitch Celebration & Maçın Tatlı Yıldızı Spotlight (9 seconds) */}
+      {fullTimeUi && !matchEndedResult && (
+        <div className="pointer-events-none fixed inset-x-0 top-20 bottom-6 z-30 flex flex-col items-center justify-between px-4">
+          <div className="rounded-2xl border-2 border-amber-300/80 bg-[#1a0d2e]/95 px-6 py-3 text-center shadow-2xl">
+            <div className="text-[11px] font-black tracking-widest text-amber-300 uppercase">
+              SON DÜDÜK ÇALDI
+            </div>
+            <div className="mt-0.5 font-display text-2xl font-black text-white sm:text-3xl">
+              {fullTimeUi.won
+                ? 'KAZANAN: TATLI İMPARATORLUK!'
+                : fullTimeUi.draw
+                  ? 'MAÇ BERABERE SONA ERDİ!'
+                  : `KAZANAN: ${matchConfig.opponentName}!`}
+            </div>
+            <div className="mt-1 font-mono-num text-lg font-black text-amber-300">
+              {fullTimeUi.playerScore} - {fullTimeUi.opponentScore}
+            </div>
+          </div>
+
+          {fullTimeUi.showStarCard ? (
+            <div className="pointer-events-auto w-full max-w-md rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-[#2d1350] via-[#1c0c34] to-[#3b1912] p-5 text-center shadow-2xl">
+              <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/60 bg-amber-400/20 px-3 py-1 text-xs font-black tracking-wider text-amber-300 uppercase">
+                <Crown className="h-4 w-4 text-amber-300" />
+                <span>Maçın Tatlı Yıldızı</span>
+              </div>
+              <div className="mt-3 flex items-center justify-center gap-3">
+                <div className="flex h-14 w-14 flex-col items-center justify-center rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 shadow-lg">
+                  <span className="font-mono-num text-xl font-black leading-none">
+                    {fullTimeUi.starPlayer.gen}
+                  </span>
+                  <span className="text-[9px] font-black">GEN</span>
+                </div>
+                <div className="text-left">
+                  <div className="font-display text-xl font-black text-white sm:text-2xl">
+                    {fullTimeUi.starPlayer.name}
+                  </div>
+                  <div className="text-xs font-bold text-amber-200">
+                    {fullTimeUi.starPlayer.teamName}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/35 px-3.5 py-1.5 text-xs font-extrabold text-emerald-300">
+                <Star className="h-3.5 w-3.5 text-amber-300" />
+                <span>{fullTimeUi.starPlayer.contribution}</span>
+              </div>
+              <div className="mt-4">
+                <button
+                  onClick={() => {
+                    soundEngine.playUiClick();
+                    skipFullTimeRef.current = true;
+                  }}
+                  className="fc-gloss-btn rounded-xl bg-amber-400 px-5 py-2 font-display text-xs font-black text-slate-950 shadow-lg"
+                >
+                  Maç Sonuçlarına Geç
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => {
+                soundEngine.playUiClick();
+                skipFullTimeRef.current = true;
+              }}
+              className="pointer-events-auto rounded-xl border border-white/25 bg-[#1a0d2e]/90 px-4 py-2 text-xs font-bold text-amber-200 shadow-lg transition hover:bg-[#2a154a]"
+            >
+              Kutlamayı Atla
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Bottom Controls: Virtual Joystick (Left) + Action Buttons (Right) + PC Hints (Center) */}
-      {!matchEndedResult && (
+      {!matchEndedResult && !fullTimeUi && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between p-4 sm:p-6">
           {/* Virtual Joystick */}
           <div
@@ -1615,7 +2020,32 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
               {matchConfig.opponentName}
             </p>
 
-            <div className="mt-5 grid grid-cols-2 gap-3 text-left">
+            {matchEndedResult.starPlayer && (
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-amber-500/20 p-3.5 text-left">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-amber-300 bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 shadow">
+                    <span className="font-mono-num text-base font-black leading-none">
+                      {matchEndedResult.starPlayer.gen}
+                    </span>
+                    <span className="text-[8px] font-black">GEN</span>
+                  </div>
+                  <div>
+                    <div className="inline-flex items-center gap-1 text-[10px] font-black tracking-wider text-amber-300 uppercase">
+                      <Crown className="h-3 w-3" />
+                      <span>Maçın Tatlı Yıldızı</span>
+                    </div>
+                    <div className="font-display text-base font-black text-white">
+                      {matchEndedResult.starPlayer.name}
+                    </div>
+                    <div className="text-xs font-semibold text-emerald-300">
+                      {matchEndedResult.starPlayer.contribution}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4 grid grid-cols-2 gap-3 text-left">
               <div className="rounded-xl border border-amber-400/30 bg-black/30 p-3">
                 <div className="text-xs font-semibold text-amber-200/80">Kazanılan Gofret Parçası</div>
                 <div className="mt-1 font-mono-num text-xl font-black text-amber-300">

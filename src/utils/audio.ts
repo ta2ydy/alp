@@ -208,20 +208,86 @@ class SoundEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5];
+
+    // Bright stadium horn/chime fanfare
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
     notes.forEach((freq, idx) => {
-      const start = now + idx * 0.11;
-      const dur = idx === notes.length - 1 ? 0.55 : 0.16;
+      const start = now + idx * 0.095;
+      const dur = idx === notes.length - 1 ? 0.72 : 0.18;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
+      osc.type = idx === notes.length - 1 ? 'sawtooth' : 'triangle';
       osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.2, start);
+      gain.gain.setValueAtTime(idx === notes.length - 1 ? 0.14 : 0.2, start);
       gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + dur + 0.02);
+      osc.stop(start + dur + 0.03);
+    });
+
+    // Warm crowd roar swell (band-limited pink-ish noise burst)
+    const bufferSize = Math.floor(ctx.sampleRate * 1.15);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      const env = Math.sin((i / bufferSize) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(920, now);
+    filter.Q.setValueAtTime(0.75, now);
+    const crowdGain = ctx.createGain();
+    crowdGain.gain.setValueAtTime(0.11, now);
+    crowdGain.gain.exponentialRampToValueAtTime(0.005, now + 1.15);
+    noise.connect(filter);
+    filter.connect(crowdGain);
+    crowdGain.connect(ctx.destination);
+    noise.start(now);
+  }
+
+  public playFullTimeFanfare(won: boolean): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const melody = won
+      ? [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.51]
+      : [440, 523.25, 659.25, 587.33, 659.25];
+    melody.forEach((freq, idx) => {
+      const start = now + 0.15 + idx * 0.14;
+      const dur = idx === melody.length - 1 ? 0.9 : 0.2;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.18, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.04);
+    });
+  }
+
+  public playStarSpotlight(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [659.25, 880, 1046.5, 1318.51, 1567.98].forEach((freq, idx) => {
+      const start = now + idx * 0.075;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.15, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.38);
     });
   }
 

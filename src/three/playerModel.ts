@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { createJerseyTexture } from './textures';
 
-export type PlayerAnimState = 'idle' | 'run' | 'kick' | 'tackle' | 'celebrate';
+export type PlayerAnimState =
+  | 'idle'
+  | 'run'
+  | 'kick'
+  | 'tackle'
+  | 'celebrate'
+  | 'celebrate_mate'
+  | 'gk_despair'
+  | 'slump';
 
 export interface PlayerVisualSpec {
   jerseyNumber: number;
@@ -365,18 +373,112 @@ export function animatePlayerRig(
   const damp = 1 - Math.exp(-14 * dt);
 
   if (state === 'celebrate') {
-    // Joyful jump and celebratory backflip!
-    const jumpHeight = Math.abs(Math.sin(stateTimer * 5.2)) * 1.15;
-    rig.bodyPivot.position.y = 0.95 + jumpHeight;
-    rig.bodyPivot.rotation.x = -(stateTimer * 7.2) % (Math.PI * 2);
-    rig.leftArmPivot.rotation.x = THREE.MathUtils.lerp(rig.leftArmPivot.rotation.x, -2.6, damp);
-    rig.rightArmPivot.rotation.x = THREE.MathUtils.lerp(rig.rightArmPivot.rotation.x, -2.6, damp);
-    rig.leftArmPivot.rotation.z = -0.35;
-    rig.rightArmPivot.rotation.z = 0.35;
-    rig.leftLegPivot.rotation.x = THREE.MathUtils.lerp(rig.leftLegPivot.rotation.x, 0.25, damp);
-    rig.rightLegPivot.rotation.x = THREE.MathUtils.lerp(rig.rightLegPivot.rotation.x, -0.25, damp);
+    // Scorer celebration: opening backflip/jump then joyful spins & fist pumps
+    if (stateTimer < 1.35) {
+      const jumpHeight = Math.abs(Math.sin(stateTimer * 4.8)) * 1.25;
+      rig.bodyPivot.position.y = 0.95 + jumpHeight;
+      rig.bodyPivot.rotation.x = -(stateTimer * 6.8) % (Math.PI * 2);
+      rig.bodyPivot.rotation.y = THREE.MathUtils.lerp(rig.bodyPivot.rotation.y, 0, damp);
+      rig.bodyPivot.rotation.z = THREE.MathUtils.lerp(rig.bodyPivot.rotation.z, 0, damp);
+      rig.headGroup.rotation.set(0, 0, 0);
+      rig.leftArmPivot.rotation.x = THREE.MathUtils.lerp(rig.leftArmPivot.rotation.x, -2.65, damp);
+      rig.rightArmPivot.rotation.x = THREE.MathUtils.lerp(rig.rightArmPivot.rotation.x, -2.65, damp);
+      rig.leftArmPivot.rotation.z = -0.35;
+      rig.rightArmPivot.rotation.z = 0.35;
+      rig.leftLegPivot.rotation.x = THREE.MathUtils.lerp(rig.leftLegPivot.rotation.x, 0.25, damp);
+      rig.rightLegPivot.rotation.x = THREE.MathUtils.lerp(rig.rightLegPivot.rotation.x, -0.25, damp);
+    } else {
+      const jumpHeight = Math.abs(Math.sin(stateTimer * 5.6)) * 0.78;
+      rig.bodyPivot.position.y = 0.95 + jumpHeight;
+      rig.bodyPivot.rotation.x = THREE.MathUtils.lerp(rig.bodyPivot.rotation.x, -0.1, damp);
+      rig.bodyPivot.rotation.y = Math.sin(stateTimer * 4.2) * 0.55;
+      rig.bodyPivot.rotation.z = Math.sin(stateTimer * 6.0) * 0.1;
+      rig.headGroup.rotation.x = -0.14;
+      rig.headGroup.rotation.y = Math.sin(stateTimer * 3.5) * 0.22;
+      rig.leftArmPivot.rotation.x = -2.75 + Math.sin(stateTimer * 10) * 0.28;
+      rig.rightArmPivot.rotation.x = -2.75 - Math.sin(stateTimer * 10) * 0.28;
+      rig.leftArmPivot.rotation.z = -0.45;
+      rig.rightArmPivot.rotation.z = 0.45;
+      rig.leftLegPivot.rotation.x = Math.sin(stateTimer * 5.6) * 0.32;
+      rig.rightLegPivot.rotation.x = -Math.sin(stateTimer * 5.6) * 0.32;
+    }
     return;
   }
+
+  if (state === 'celebrate_mate') {
+    const phase = rig.animPhase;
+    const jumpHeight = Math.abs(Math.sin(stateTimer * 6.0 + phase)) * 0.68;
+    rig.bodyPivot.position.y = 0.95 + jumpHeight;
+    rig.bodyPivot.rotation.x = THREE.MathUtils.lerp(rig.bodyPivot.rotation.x, -0.06, damp);
+    rig.bodyPivot.rotation.y = Math.sin(stateTimer * 3.8 + phase) * 0.35;
+    rig.bodyPivot.rotation.z = Math.sin(stateTimer * 5.2 + phase) * 0.08;
+    rig.headGroup.rotation.x = -0.1;
+    rig.headGroup.rotation.y = Math.sin(stateTimer * 4 + phase) * 0.2;
+    rig.leftArmPivot.rotation.x = -2.45 + Math.sin(stateTimer * 9.5 + phase) * 0.35;
+    rig.rightArmPivot.rotation.x = -2.45 + Math.cos(stateTimer * 9.5 + phase) * 0.35;
+    rig.leftArmPivot.rotation.z = -0.38;
+    rig.rightArmPivot.rotation.z = 0.38;
+    rig.leftLegPivot.rotation.x = Math.sin(stateTimer * 6.0 + phase) * 0.2;
+    rig.rightLegPivot.rotation.x = -Math.sin(stateTimer * 6.0 + phase) * 0.2;
+    return;
+  }
+
+  if (state === 'gk_despair') {
+    if (stateTimer < 0.45) {
+      // Surprised flinch on goal
+      const recoil = Math.sin((stateTimer / 0.45) * Math.PI);
+      rig.bodyPivot.position.y = 0.95 + recoil * 0.32;
+      rig.bodyPivot.rotation.x = -0.22 * recoil;
+      rig.bodyPivot.rotation.y = 0;
+      rig.bodyPivot.rotation.z = 0;
+      rig.headGroup.rotation.set(-0.18, 0, 0);
+      rig.leftArmPivot.rotation.x = -1.35;
+      rig.rightArmPivot.rotation.x = -1.35;
+      rig.leftArmPivot.rotation.z = -0.95;
+      rig.rightArmPivot.rotation.z = 0.95;
+      rig.leftLegPivot.rotation.x = 0.2;
+      rig.rightLegPivot.rotation.x = -0.2;
+    } else {
+      // Disappointed crouch & head shake
+      rig.bodyPivot.position.y = THREE.MathUtils.lerp(rig.bodyPivot.position.y, 0.72, damp);
+      rig.bodyPivot.rotation.x = THREE.MathUtils.lerp(rig.bodyPivot.rotation.x, 0.34, damp);
+      rig.bodyPivot.rotation.y = THREE.MathUtils.lerp(rig.bodyPivot.rotation.y, 0, damp);
+      rig.bodyPivot.rotation.z = THREE.MathUtils.lerp(rig.bodyPivot.rotation.z, 0, damp);
+      rig.headGroup.rotation.x = THREE.MathUtils.lerp(rig.headGroup.rotation.x, 0.38, damp);
+      rig.headGroup.rotation.y = Math.sin(stateTimer * 4.5) * 0.28;
+      rig.leftArmPivot.rotation.x = THREE.MathUtils.lerp(rig.leftArmPivot.rotation.x, -2.1, damp);
+      rig.rightArmPivot.rotation.x = THREE.MathUtils.lerp(rig.rightArmPivot.rotation.x, -2.1, damp);
+      rig.leftArmPivot.rotation.z = THREE.MathUtils.lerp(rig.leftArmPivot.rotation.z, 0.24, damp);
+      rig.rightArmPivot.rotation.z = THREE.MathUtils.lerp(rig.rightArmPivot.rotation.z, -0.24, damp);
+      rig.leftLegPivot.rotation.x = THREE.MathUtils.lerp(rig.leftLegPivot.rotation.x, -0.55, damp);
+      rig.rightLegPivot.rotation.x = THREE.MathUtils.lerp(rig.rightLegPivot.rotation.x, -0.55, damp);
+    }
+    return;
+  }
+
+  if (state === 'slump') {
+    // Brief conceding morale slump: hunched shoulders, bowed head, drooping arms
+    const sway = Math.sin(stateTimer * 2.6 + rig.animPhase) * 0.04;
+    rig.bodyPivot.position.y = THREE.MathUtils.lerp(rig.bodyPivot.position.y, 0.88, damp);
+    rig.bodyPivot.rotation.x = THREE.MathUtils.lerp(rig.bodyPivot.rotation.x, 0.24 + sway, damp);
+    rig.bodyPivot.rotation.y = THREE.MathUtils.lerp(rig.bodyPivot.rotation.y, 0, damp);
+    rig.bodyPivot.rotation.z = THREE.MathUtils.lerp(rig.bodyPivot.rotation.z, sway, damp);
+    rig.headGroup.rotation.x = THREE.MathUtils.lerp(rig.headGroup.rotation.x, 0.42, damp);
+    rig.headGroup.rotation.y = Math.sin(stateTimer * 2.2 + rig.animPhase) * 0.14;
+    rig.leftArmPivot.rotation.x = THREE.MathUtils.lerp(rig.leftArmPivot.rotation.x, 0.32, damp);
+    rig.rightArmPivot.rotation.x = THREE.MathUtils.lerp(rig.rightArmPivot.rotation.x, 0.32, damp);
+    rig.leftArmPivot.rotation.z = THREE.MathUtils.lerp(rig.leftArmPivot.rotation.z, -0.08, damp);
+    rig.rightArmPivot.rotation.z = THREE.MathUtils.lerp(rig.rightArmPivot.rotation.z, 0.08, damp);
+    rig.leftLegPivot.rotation.x = THREE.MathUtils.lerp(rig.leftLegPivot.rotation.x, -0.1, damp);
+    rig.rightLegPivot.rotation.x = THREE.MathUtils.lerp(rig.rightLegPivot.rotation.x, 0.08, damp);
+    return;
+  }
+
+  // Smoothly restore celebration/slump secondary offsets for normal gameplay states
+  rig.bodyPivot.rotation.y = THREE.MathUtils.lerp(rig.bodyPivot.rotation.y, 0, damp);
+  rig.bodyPivot.rotation.z = THREE.MathUtils.lerp(rig.bodyPivot.rotation.z, 0, damp);
+  rig.headGroup.rotation.x = THREE.MathUtils.lerp(rig.headGroup.rotation.x, 0, damp);
+  rig.headGroup.rotation.y = THREE.MathUtils.lerp(rig.headGroup.rotation.y, 0, damp);
 
   if (state === 'tackle') {
     rig.bodyPivot.position.y = THREE.MathUtils.lerp(rig.bodyPivot.position.y, 0.45, damp);
