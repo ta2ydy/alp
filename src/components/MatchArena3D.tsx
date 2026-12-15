@@ -165,6 +165,8 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
     power: false,
   });
   const [joyKnob, setJoyKnob] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [joyActive, setJoyActive] = useState(false);
+  const [pressedAction, setPressedAction] = useState<'pass' | 'shoot' | 'power' | null>(null);
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
 
   const callbacksRef = useRef({ onMatchFinish });
@@ -1670,11 +1672,13 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
       dy = (dy / dist) * maxR;
     }
     joyRef.current = { active: true, dx: dx / maxR, dy: dy / maxR };
+    setJoyActive(true);
     setJoyKnob({ x: dx, y: dy });
   };
 
   const resetJoystick = () => {
     joyRef.current = { active: false, dx: 0, dy: 0 };
+    setJoyActive(false);
     setJoyKnob({ x: 0, y: 0 });
   };
 
@@ -1898,10 +1902,10 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         </div>
       )}
 
-      {/* Bottom Controls: Virtual Joystick (Left) + Action Buttons (Right) + PC Hints (Center) */}
+      {/* Bottom Controls: Compact Virtual Joystick (Bottom-Left) + Action Buttons (Bottom-Right) + Slim PC Hints */}
       {!matchEndedResult && !fullTimeUi && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between p-4 sm:p-6">
-          {/* Virtual Joystick */}
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between px-2.5 pb-2.5 sm:px-3.5 sm:pb-3">
+          {/* Compact Semi-Transparent Virtual Joystick */}
           <div
             ref={joyBaseRef}
             onPointerDown={(e) => {
@@ -1915,17 +1919,19 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             }}
             onPointerUp={resetJoystick}
             onPointerCancel={resetJoystick}
-            className="pointer-events-auto relative flex h-28 w-28 touch-none items-center justify-center rounded-full border-2 border-white/30 bg-[#1a0d2e]/60 shadow-xl sm:h-32 sm:w-32"
+            className={`pointer-events-auto relative flex h-20 w-20 touch-none items-center justify-center rounded-full border border-white/30 bg-[#1a0d2e]/55 shadow-lg transition-opacity duration-150 sm:h-24 sm:w-24 ${
+              joyActive ? 'opacity-100' : 'opacity-70 hover:opacity-90'
+            }`}
           >
-            <div className="h-14 w-14 rounded-full border border-white/15" />
+            <div className="h-10 w-10 rounded-full border border-white/15 sm:h-11 sm:w-11" />
             <div
-              className="absolute h-12 w-12 rounded-full border-2 border-amber-300 bg-gradient-to-br from-amber-400 to-rose-500 shadow-lg"
+              className="absolute h-8 w-8 rounded-full border-2 border-amber-300/90 bg-gradient-to-br from-amber-400 to-rose-500 shadow-md sm:h-10 sm:w-10"
               style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
             />
           </div>
 
-          {/* Subtle PC Keyboard Legend */}
-          <div className="hidden rounded-xl border border-white/15 bg-[#1a0d2e]/85 px-4 py-2 text-xs font-semibold text-purple-100 shadow-lg lg:flex lg:items-center lg:gap-3.5">
+          {/* Slim PC Keyboard Legend */}
+          <div className="hidden rounded-lg border border-white/15 bg-[#1a0d2e]/70 px-3 py-1 text-[11px] font-medium text-purple-100/90 shadow lg:flex lg:items-center lg:gap-2.5">
             <span>WASD / Oklar: Hareket</span>
             <span aria-hidden="true">·</span>
             <span>Boşluk: Pas</span>
@@ -1937,8 +1943,8 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             <span className="text-amber-300">Shift: Sert Şut</span>
           </div>
 
-          {/* Mobile / Clickable Action Buttons */}
-          <div className="pointer-events-auto flex items-end gap-2 sm:gap-2.5">
+          {/* Compact Corner Action Buttons */}
+          <div className="pointer-events-auto flex items-end gap-1.5 sm:gap-2">
             <button
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -1951,21 +1957,23 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
               onPointerCancel={() => {
                 pressHeldRef.current = false;
               }}
-              className={`fc-gloss-btn relative flex h-16 w-16 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 font-display text-xs font-black shadow-xl sm:h-18 sm:w-18 ${
+              className={`fc-gloss-btn relative flex h-11 w-11 touch-none flex-col items-center justify-center overflow-hidden rounded-xl border px-1 py-0.5 font-display text-[10px] leading-tight font-black shadow-lg transition-opacity duration-150 sm:h-12 sm:w-12 sm:text-[11px] ${
+                pressActiveUi ? 'opacity-100' : 'opacity-70 hover:opacity-95 active:opacity-100'
+              } ${
                 pressLockedUi
-                  ? 'border-slate-500/70 bg-slate-800/90 text-slate-300'
+                  ? 'border-slate-500/70 bg-slate-800/85 text-slate-300'
                   : pressActiveUi
                     ? 'border-orange-200 bg-gradient-to-b from-orange-500 to-red-700 text-white'
                     : 'border-orange-300/75 bg-gradient-to-b from-orange-500 to-rose-700 text-white'
               }`}
             >
-              <ShieldAlert className="h-3.5 w-3.5" />
+              <ShieldAlert className="h-3 w-3 shrink-0" />
               <span>PRES</span>
-              <span className="text-[10px] font-semibold text-orange-100">
+              <span className="text-[8px] leading-none font-semibold text-orange-100 sm:text-[9px]">
                 {pressLockedUi ? 'Doluyor' : 'Q / C'}
               </span>
               {/* Stamina / Cooldown bar */}
-              <div className="absolute inset-x-1.5 bottom-1 h-1.5 overflow-hidden rounded-full bg-black/50">
+              <div className="absolute inset-x-1 bottom-0.5 h-1 overflow-hidden rounded-full bg-black/50">
                 <div
                   className={`h-full transition-all duration-75 ${
                     pressLockedUi ? 'bg-rose-400' : 'bg-amber-300'
@@ -1976,32 +1984,52 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             </button>
 
             <button
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setPressedAction('pass');
                 actionQueueRef.current.pass = true;
               }}
-              className="fc-gloss-btn flex h-16 w-16 flex-col items-center justify-center rounded-2xl border-2 border-sky-300/70 bg-gradient-to-b from-sky-500 to-blue-700 font-display text-xs font-black text-white shadow-xl sm:h-18 sm:w-18"
+              onPointerUp={() => setPressedAction((prev) => (prev === 'pass' ? null : prev))}
+              onPointerCancel={() => setPressedAction((prev) => (prev === 'pass' ? null : prev))}
+              className={`fc-gloss-btn flex h-11 w-11 touch-none flex-col items-center justify-center rounded-xl border border-sky-300/70 bg-gradient-to-b from-sky-500 to-blue-700 px-1 py-0.5 font-display text-[10px] leading-tight font-black text-white shadow-lg transition-opacity duration-150 sm:h-12 sm:w-12 sm:text-[11px] ${
+                pressedAction === 'pass' ? 'opacity-100' : 'opacity-70 hover:opacity-95 active:opacity-100'
+              }`}
             >
               <span>PAS</span>
-              <span className="text-[10px] font-semibold text-sky-100">Boşluk</span>
+              <span className="text-[8px] leading-none font-semibold text-sky-100 sm:text-[9px]">Boşluk</span>
             </button>
+
             <button
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setPressedAction('shoot');
                 actionQueueRef.current.shoot = true;
               }}
-              className="fc-gloss-btn flex h-16 w-16 flex-col items-center justify-center rounded-2xl border-2 border-rose-300/70 bg-gradient-to-b from-rose-500 to-pink-700 font-display text-xs font-black text-white shadow-xl sm:h-18 sm:w-18"
+              onPointerUp={() => setPressedAction((prev) => (prev === 'shoot' ? null : prev))}
+              onPointerCancel={() => setPressedAction((prev) => (prev === 'shoot' ? null : prev))}
+              className={`fc-gloss-btn flex h-11 w-11 touch-none flex-col items-center justify-center rounded-xl border border-rose-300/70 bg-gradient-to-b from-rose-500 to-pink-700 px-1 py-0.5 font-display text-[10px] leading-tight font-black text-white shadow-lg transition-opacity duration-150 sm:h-12 sm:w-12 sm:text-[11px] ${
+                pressedAction === 'shoot' ? 'opacity-100' : 'opacity-70 hover:opacity-95 active:opacity-100'
+              }`}
             >
               <span>ŞUT</span>
-              <span className="text-[10px] font-semibold text-rose-100">E</span>
+              <span className="text-[8px] leading-none font-semibold text-rose-100 sm:text-[9px]">E</span>
             </button>
+
             <button
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setPressedAction('power');
                 actionQueueRef.current.power = true;
               }}
-              className="fc-gloss-btn flex h-20 w-20 flex-col items-center justify-center rounded-2xl border-2 border-amber-200 bg-gradient-to-b from-amber-400 via-orange-500 to-rose-600 font-display text-xs font-black text-slate-950 shadow-2xl sm:h-22 sm:w-22"
+              onPointerUp={() => setPressedAction((prev) => (prev === 'power' ? null : prev))}
+              onPointerCancel={() => setPressedAction((prev) => (prev === 'power' ? null : prev))}
+              className={`fc-gloss-btn flex h-13 w-13 touch-none flex-col items-center justify-center rounded-xl border border-amber-200 bg-gradient-to-b from-amber-400 via-orange-500 to-rose-600 px-1 py-0.5 text-center font-display text-[9.5px] leading-none font-black text-slate-950 shadow-xl transition-opacity duration-150 sm:h-14 sm:w-14 sm:text-[10.5px] ${
+                pressedAction === 'power' ? 'opacity-100' : 'opacity-75 hover:opacity-95 active:opacity-100'
+              }`}
             >
-              <Sparkles className="mb-0.5 h-4 w-4 text-slate-950" />
+              <Sparkles className="mb-0.5 h-3 w-3 shrink-0 text-slate-950" />
               <span>SERT ŞUT</span>
-              <span className="text-[10px] font-bold text-slate-900">Shift</span>
+              <span className="mt-0.5 text-[8px] leading-none font-bold text-slate-900 sm:text-[9px]">Shift</span>
             </button>
           </div>
         </div>
