@@ -98,6 +98,7 @@ export interface MatchStarAward {
   contribution: string;
   dessertTheme?: string;
   rarity?: PlayerRarity;
+  card?: PlayerCardData;
 }
 
 export interface MatchResult {

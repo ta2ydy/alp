@@ -24,8 +24,9 @@ import {
   createWaferBlockTexture,
 } from '../three/textures';
 import { DRAFT_OPPONENTS } from '../data/players';
-import { MatchConfig, MatchResult, MatchStarAward, PlayerCardData, PlayerRarity, TeamKitConfig } from '../types/game';
+import { MatchConfig, MatchResult, MatchStarAward, PlayerCardData, PlayerRarity, PositionCode, TeamKitConfig } from '../types/game';
 import { soundEngine } from '../utils/audio';
+import { PlayerCardGraphic } from './PlayerCardGraphic';
 import { Trophy, Volume2, VolumeX, ArrowLeft, Sparkles, Flame, Cookie, ShieldAlert, Crown, Star } from 'lucide-react';
 
 interface MatchArena3DProps {
@@ -47,6 +48,7 @@ interface SimActor {
   role: 'GK' | 'DEF' | 'MID' | 'FWD';
   dessertTheme?: string;
   rarity?: PlayerRarity;
+  card: PlayerCardData;
   homePos: THREE.Vector3;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
@@ -126,8 +128,6 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
   const [chocolateBuffSec, setChocolateBuffSec] = useState(0);
   const [goalBanner, setGoalBanner] = useState<{
     team: 'player' | 'ai';
-    scorer: string;
-    scorerGen: number;
     playerScore: number;
     aiScore: number;
     isPowerGoal: boolean;
@@ -418,6 +418,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         role: slot.role,
         dessertTheme: p.dessertTheme,
         rarity: p.rarity,
+        card: p,
         homePos: new THREE.Vector3(slot.x, 0, slot.z),
         pos: new THREE.Vector3(slot.x, 0, slot.z),
         vel: new THREE.Vector3(),
@@ -466,12 +467,38 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
       scene.add(rig.root);
 
       const aiScale = 0.86 + matchConfig.aiDifficulty * 0.16;
+      const aiJersey = [1, 4, 8, 10, 9][idx];
+      const aiPosCodes: PositionCode[] = ['KL', 'STP', 'MO', 'SĞK', 'SNT'];
+      const aiName = aiNames[idx] || `Rakip ${idx + 1}`;
+      const aiRarity: PlayerRarity = matchConfig.opponentGen >= 120 ? 'star' : 'standard';
+      const aiCard: PlayerCardData = {
+        id: `ai_${idx}`,
+        name: aiName,
+        position: aiPosCodes[idx],
+        role: slot.role,
+        jerseyNumber: aiJersey,
+        baseGen: matchConfig.opponentGen,
+        gen: matchConfig.opponentGen,
+        maxGen: matchConfig.opponentGen,
+        rarity: aiRarity,
+        dessertTheme: matchConfig.opponentName,
+        skinTone: aiSkinTones[idx],
+        hairColor: '#261a14',
+        hairStyle: aiHairStyles[idx],
+        accentColor: matchConfig.opponentKitPrimary,
+        speedStat: matchConfig.opponentGen,
+        shootStat: matchConfig.opponentGen,
+        passStat: matchConfig.opponentGen,
+      };
       actors.push({
         id: `ai_${idx}`,
-        name: aiNames[idx] || `Rakip ${idx + 1}`,
+        name: aiName,
         gen: matchConfig.opponentGen,
         team: 'ai',
         role: slot.role,
+        dessertTheme: matchConfig.opponentName,
+        rarity: aiRarity,
+        card: aiCard,
         homePos: new THREE.Vector3(slot.x, 0, slot.z),
         pos: new THREE.Vector3(slot.x, 0, slot.z),
         vel: new THREE.Vector3(),
@@ -690,6 +717,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
           contribution,
           dessertTheme: bestActor.dessertTheme,
           rarity: bestActor.rarity,
+          card: bestActor.card,
         },
       };
     };
@@ -725,8 +753,6 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
 
       setGoalBanner({
         team: scoringTeam,
-        scorer: scorerActor.name,
-        scorerGen: scorerActor.gen,
         playerScore: pScore,
         aiScore: aScore,
         isPowerGoal: isPowerShotBall,
@@ -851,7 +877,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             spawnCandyRain(34, actors[starActorIdx].pos);
           }
 
-          if (!starSpotlightShown && fullTimeElapsed >= 5.2) {
+          if (!starSpotlightShown && fullTimeElapsed >= 5.0) {
             starSpotlightShown = true;
             soundEngine.playStarSpotlight();
             spawnCandyRain(36, actors[starActorIdx].pos);
@@ -938,7 +964,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
           }
           if (matchTimer <= 0) {
             fullTimePhase = 'celebrating';
-            fullTimeTimer = 9.0;
+            fullTimeTimer = 9.5;
             fullTimeElapsed = 0;
             fullTimeRainAcc = 0;
             starSpotlightShown = false;
@@ -1525,7 +1551,7 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         const starActor = actors[starActorIdx];
         if (starSpotlightShown) {
           targetFov = 34;
-          const orbitAngle = (fullTimeElapsed - 5.2) * 0.52;
+          const orbitAngle = (fullTimeElapsed - 5.0) * 0.52;
           _camTarget.set(
             starActor.pos.x + Math.sin(orbitAngle) * 7.8,
             4.6,
@@ -1802,91 +1828,93 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
         </div>
       </div>
 
-      {/* Goal Celebration Banner (3-5 seconds) */}
+      {/* Minimal Per-Goal Celebration Banner (3-5 seconds, no large scorer name across screen) */}
       {goalBanner && (
-        <div className="pointer-events-none fixed inset-x-0 top-24 z-30 flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 top-20 z-30 flex justify-center px-4">
           <div
-            className={`w-full max-w-md rounded-2xl border-2 px-7 py-4 text-center shadow-2xl ${
+            className={`rounded-2xl border-2 px-6 py-2.5 text-center shadow-2xl ${
               goalBanner.team === 'player'
                 ? 'border-amber-300 bg-gradient-to-r from-rose-600 via-amber-500 to-rose-600'
                 : 'border-sky-300 bg-gradient-to-r from-slate-900 via-sky-700 to-slate-900'
             }`}
           >
-            <div className="inline-flex items-center gap-1.5 rounded-lg bg-black/30 px-2.5 py-0.5 text-[11px] font-black tracking-widest text-amber-200 uppercase">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span>{goalBanner.isPowerGoal ? 'SÜPER SERT ŞUT GOLÜ!' : 'ÇİKOLATA LİGİ GOLÜ'}</span>
-            </div>
-            <div className="mt-1 font-display text-3xl font-black tracking-wide text-white sm:text-4xl">
-              GOL! {goalBanner.scorer}!
-            </div>
-            <div className="mt-2 flex items-center justify-center gap-3 text-xs font-extrabold text-amber-100">
-              <span className="rounded-lg bg-black/35 px-2.5 py-1 font-mono-num">
-                {goalBanner.scorerGen} GEN
+            <div className="flex items-center justify-center gap-2">
+              <Sparkles className="h-4 w-4 text-amber-200" />
+              <span className="font-display text-2xl font-black tracking-wider text-white sm:text-3xl">
+                GOL!
               </span>
-              <span className="rounded-lg bg-black/35 px-3 py-1 font-mono-num text-sm text-white">
-                TATLI İMP. {goalBanner.playerScore} - {goalBanner.aiScore} {matchConfig.opponentName}
-              </span>
+              {goalBanner.isPowerGoal && (
+                <span className="rounded-md bg-black/30 px-2 py-0.5 text-[10px] font-black tracking-wider text-amber-200 uppercase">
+                  SÜPER ŞUT
+                </span>
+              )}
+            </div>
+            <div className="mt-1 rounded-lg bg-black/30 px-3 py-0.5 font-mono-num text-xs font-extrabold text-white sm:text-sm">
+              TATLI İMP. {goalBanner.playerScore} - {goalBanner.aiScore} {matchConfig.opponentName}
             </div>
           </div>
         </div>
       )}
 
-      {/* Full-Time 3D Pitch Celebration & Maçın Tatlı Yıldızı Spotlight (9 seconds) */}
+      {/* Full-Time 3D Pitch Celebration & Maçın Tatlı Yıldızı Card Spotlight (9.5 seconds) */}
       {fullTimeUi && !matchEndedResult && (
-        <div className="pointer-events-none fixed inset-x-0 top-20 bottom-6 z-30 flex flex-col items-center justify-between px-4">
-          <div className="rounded-2xl border-2 border-amber-300/80 bg-[#1a0d2e]/95 px-6 py-3 text-center shadow-2xl">
-            <div className="text-[11px] font-black tracking-widest text-amber-300 uppercase">
+        <div className="pointer-events-none fixed inset-x-0 top-18 bottom-5 z-30 flex flex-col items-center justify-between px-4">
+          <div className="rounded-2xl border border-amber-300/75 bg-[#1a0d2e]/92 px-5 py-2.5 text-center shadow-2xl">
+            <div className="text-[10px] font-black tracking-widest text-amber-300 uppercase">
               SON DÜDÜK ÇALDI
             </div>
-            <div className="mt-0.5 font-display text-2xl font-black text-white sm:text-3xl">
+            <div className="mt-0.5 font-display text-xl font-black text-white sm:text-2xl">
               {fullTimeUi.won
                 ? 'KAZANAN: TATLI İMPARATORLUK!'
                 : fullTimeUi.draw
                   ? 'MAÇ BERABERE SONA ERDİ!'
                   : `KAZANAN: ${matchConfig.opponentName}!`}
             </div>
-            <div className="mt-1 font-mono-num text-lg font-black text-amber-300">
+            <div className="mt-0.5 font-mono-num text-base font-black text-amber-300">
               {fullTimeUi.playerScore} - {fullTimeUi.opponentScore}
             </div>
           </div>
 
           {fullTimeUi.showStarCard ? (
-            <div className="pointer-events-auto w-full max-w-md rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-[#2d1350] via-[#1c0c34] to-[#3b1912] p-5 text-center shadow-2xl">
-              <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/60 bg-amber-400/20 px-3 py-1 text-xs font-black tracking-wider text-amber-300 uppercase">
+            <div className="pointer-events-auto flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-[#2d1350] via-[#1c0c34] to-[#3b1912] p-5 text-center shadow-2xl">
+              <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/60 bg-amber-400/20 px-3.5 py-1 text-xs font-black tracking-wider text-amber-300 uppercase">
                 <Crown className="h-4 w-4 text-amber-300" />
                 <span>Maçın Tatlı Yıldızı</span>
               </div>
-              <div className="mt-3 flex items-center justify-center gap-3">
-                <div className="flex h-14 w-14 flex-col items-center justify-center rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 shadow-lg">
-                  <span className="font-mono-num text-xl font-black leading-none">
-                    {fullTimeUi.starPlayer.gen}
-                  </span>
-                  <span className="text-[9px] font-black">GEN</span>
-                </div>
-                <div className="text-left">
-                  <div className="font-display text-xl font-black text-white sm:text-2xl">
+
+              <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:text-left">
+                {fullTimeUi.starPlayer.card && (
+                  <div className="shrink-0">
+                    <PlayerCardGraphic player={fullTimeUi.starPlayer.card} size="md" />
+                  </div>
+                )}
+
+                <div className="flex flex-col items-center sm:items-start">
+                  <div className="font-display text-2xl font-black text-white">
                     {fullTimeUi.starPlayer.name}
                   </div>
-                  <div className="text-xs font-bold text-amber-200">
+                  <div className="mt-0.5 text-xs font-extrabold text-amber-200">
                     {fullTimeUi.starPlayer.teamName}
+                  </div>
+                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-black/40 px-3 py-1 font-mono-num text-xs font-black text-amber-300">
+                    <span>{fullTimeUi.starPlayer.gen} GEN</span>
+                  </div>
+                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/35 px-3 py-1.5 text-xs font-extrabold text-emerald-300">
+                    <Star className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                    <span>{fullTimeUi.starPlayer.contribution}</span>
                   </div>
                 </div>
               </div>
-              <div className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/35 px-3.5 py-1.5 text-xs font-extrabold text-emerald-300">
-                <Star className="h-3.5 w-3.5 text-amber-300" />
-                <span>{fullTimeUi.starPlayer.contribution}</span>
-              </div>
-              <div className="mt-4">
-                <button
-                  onClick={() => {
-                    soundEngine.playUiClick();
-                    skipFullTimeRef.current = true;
-                  }}
-                  className="fc-gloss-btn rounded-xl bg-amber-400 px-5 py-2 font-display text-xs font-black text-slate-950 shadow-lg"
-                >
-                  Maç Sonuçlarına Geç
-                </button>
-              </div>
+
+              <button
+                onClick={() => {
+                  soundEngine.playUiClick();
+                  skipFullTimeRef.current = true;
+                }}
+                className="fc-gloss-btn mt-4 w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-2.5 font-display text-xs font-black text-slate-950 shadow-lg"
+              >
+                Maç Sonuçlarına Geç
+              </button>
             </div>
           ) : (
             <button
@@ -2059,12 +2087,18 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
             {matchEndedResult.starPlayer && (
               <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-amber-500/20 p-3.5 text-left">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-amber-300 bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 shadow">
-                    <span className="font-mono-num text-base font-black leading-none">
-                      {matchEndedResult.starPlayer.gen}
-                    </span>
-                    <span className="text-[8px] font-black">GEN</span>
-                  </div>
+                  {matchEndedResult.starPlayer.card ? (
+                    <div className="shrink-0">
+                      <PlayerCardGraphic player={matchEndedResult.starPlayer.card} size="sm" />
+                    </div>
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-amber-300 bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 shadow">
+                      <span className="font-mono-num text-base font-black leading-none">
+                        {matchEndedResult.starPlayer.gen}
+                      </span>
+                      <span className="text-[8px] font-black">GEN</span>
+                    </div>
+                  )}
                   <div>
                     <div className="inline-flex items-center gap-1 text-[10px] font-black tracking-wider text-amber-300 uppercase">
                       <Crown className="h-3 w-3" />
@@ -2073,7 +2107,10 @@ export const MatchArena3D: React.FC<MatchArena3DProps> = ({
                     <div className="font-display text-base font-black text-white">
                       {matchEndedResult.starPlayer.name}
                     </div>
-                    <div className="text-xs font-semibold text-emerald-300">
+                    <div className="mt-0.5 font-mono-num text-xs font-bold text-amber-200">
+                      {matchEndedResult.starPlayer.gen} GEN · {matchEndedResult.starPlayer.teamName}
+                    </div>
+                    <div className="mt-0.5 text-xs font-semibold text-emerald-300">
                       {matchEndedResult.starPlayer.contribution}
                     </div>
                   </div>
